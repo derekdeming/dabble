@@ -81,7 +81,7 @@ For a sampled action, let $\ell_\theta$ be its current log probability, $\ell_b$
 \mathcal{L}(\theta)
 = -\min\left(
     \rho\widehat{A},\,
-    \operatorname{clip}(\rho, 1-\epsilon, 1+\epsilon)\widehat{A}
+    \mathrm{clip}(\rho, 1-\epsilon, 1+\epsilon)\widehat{A}
   \right).
 ```
 

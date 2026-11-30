@@ -17,10 +17,10 @@ The exact gradient of expected reward with respect to the logits $\mathbf{z}$ is
 
 | Estimator | Expected gradient | Bias norm | Variance trace |
 | --- | --- | --- | --- |
-| REINFORCE | $[-0.08812500,\,-0.11812500,\,0.20625000]$ | 0.00000000 | 0.04948151 |
-| Group centered | $[-0.05875000,\,-0.07875000,\,0.13750000]$ | 0.08449760 | 0.02064201 |
-| Leave one out | $[-0.08812500,\,-0.11812500,\,0.20625000]$ | 0.00000000 | 0.04644453 |
-| GRPO-style standardization | $[-0.15754650,\,-0.19383335,\,0.35137985]$ | 0.17780262 | 0.16497325 |
+| REINFORCE | $`[-0.08812500,\,-0.11812500,\,0.20625000]`$ | 0.00000000 | 0.04948151 |
+| Group centered | $`[-0.05875000,\,-0.07875000,\,0.13750000]`$ | 0.08449760 | 0.02064201 |
+| Leave one out | $`[-0.08812500,\,-0.11812500,\,0.20625000]`$ | 0.00000000 | 0.04644453 |
+| GRPO-style standardization | $`[-0.15754650,\,-0.19383335,\,0.35137985]`$ | 0.17780262 | 0.16497325 |
 
 This checks the implementations against a known gradient. Variance is not directly a quality ranking: some estimators have different expectations/scales. These results cannot establish a best objective for LLM training.
 
