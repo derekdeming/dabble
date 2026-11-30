@@ -1,6 +1,6 @@
 # Megatron: distribute model computation
 
-Megatron is a future Dabble backend target for large NVIDIA GPU workloads. Its value is explicit control over how model computation and state are divided across devices. That control enables large dense and mixture-of-experts models, while increasing the number of layout, communication, and model-conversion decisions that must be correct. Dabble does not yet implement this adapter.
+Megatron is a future Dabble backend target for large NVIDIA GPU workloads. Its value is explicit control over how model computation and state are divided across devices. That control enables large dense and mixture-of-experts models, while increasing the number of layout, communication, and model-conversion decisions that must be correct. Dabble does not implement a Megatron adapter. Its current [distributed module](../../../src/dabble/distributed/) implements tensor, context, expert, and pipeline primitives directly through PyTorch; those should not be described as a Megatron backend.
 
 Megatron Core supplies model/distributed compute components. Megatron Bridge provides model integration and weight conversion facilities. Use their supported APIs inside a compute adapter; keep Dabble's controller, environments, and learning definitions outside them. Consult the [Bridge parallelism guide](https://docs.nvidia.com/nemo/megatron-bridge/latest/parallelisms.html) for API details, and verify the selected pinned release before adding configuration.
 
@@ -40,7 +40,7 @@ Both descriptions must fit the same hardware. A 64-rank layout cannot use PP=4 a
 
 Keep communication-heavy groups within fast interconnect domains where practical. TP within a node is a useful starting point, not a physical law: inter-node viability depends on the actual fabric, matrix sizes, and overlap. PP can span nodes, but slow links and unbalanced stages still matter. A **pipeline bubble** is time a stage waits because no useful microbatch is ready. More microbatches or interleaving can reduce it while increasing scheduling complexity and sometimes memory.
 
-CP is a response to measured context compute/memory pressure, not a universal switch at 8,000 tokens. Megatron SP usually accompanies TP greater than one; do not claim Dabble auto-enables it because no such configuration exists yet. Sequence divisibility requirements depend on the selected CP attention algorithm, packing, and library version. Verify those exact constraints rather than treating one kernel's rule as universal.
+CP is a response to measured context compute/memory pressure, not a universal switch at 8,000 tokens. Megatron SP usually accompanies TP greater than one; Dabble does not auto-enable sequence parallelism; each activation placement must be explicit. Sequence divisibility requirements depend on the selected CP attention algorithm, packing, and library version. Verify those exact constraints rather than treating one kernel's rule as universal.
 
 The [parallelism skill](../../skills/parallelism-strategies/SKILL.md) supplies the memory and topology workflow. Profile a complete training/publication cycle; a good training layout may be expensive to export into a different serving layout.
 

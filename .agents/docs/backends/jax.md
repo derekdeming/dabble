@@ -12,7 +12,7 @@ This makes data and tensor-style partitioning expressible without putting schedu
 
 ## Fit to Dabble
 
-The Rust controller should own task provenance, accepted batches, update identity, and publication status. A JAX adapter should own arrays, device meshes, executable caches, gradients, and optimizer state. A model library such as Flax can supply model definitions without becoming part of the domain API.
+The Python recipe owns task provenance, accepted batches, and update ordering. A future persistent controller service may track durable identities and publication status when there is an actual deployment requirement. A JAX adapter should own arrays, device meshes, executable caches, gradients, and optimizer state. A model library such as Flax can supply model definitions without becoming part of the domain API.
 
 Start with one representative model and an explicit precision/sharding contract. Reuse the same input tokens, masks, advantages, and reduction rules used to check other backends. The benefit is changing model execution without changing the learning algorithm. The cost is another compute environment and a boundary whose buffer ownership, errors, cancellation, and versioning must be tested.
 

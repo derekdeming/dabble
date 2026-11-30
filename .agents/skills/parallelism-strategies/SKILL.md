@@ -5,7 +5,7 @@ description: Plan or diagnose Dabble RL model parallelism, sharding, memory use,
 
 # Choose an execution layout
 
-Dabble targets full distributed NVIDIA GPU training through future FSDP, Megatron, and JAX backends, while keeping smaller-model local execution first-class. The repository has an opt-in Candle backend verified on the official SmolLM2 checkpoint on CPU, plus separate finite mathematical references. Read [the architecture guide](../../docs/architecture.md), [the pretrained backend guide](../../../docs/pretrained-backend.md), and the actual adapter/configuration before recommending runnable settings. Distributed and MLX integrations are still future work; local execution stays in-process with optional backend dependencies.
+Dabble uses Python and PyTorch for production training and distributed computation, with local CPU execution as a first-class path. Read [the architecture guide](../../docs/architecture.md), [the pretrained guide](../../../docs/pretrained-backend.md), [distributed execution](../../../docs/distributed.md), and the actual configuration before recommending runnable settings. CPU/Gloo checks cover selected data, tensor, context, expert, and pipeline paths. FSDP2/CUDA, multi-node execution, Megatron, JAX, and MLX require their own implementation or hardware evidence. There is no Rust compute controller or launcher.
 
 Choose the smallest layout that meets the workload and measured performance objective. Explain what is divided, why that relieves the bottleneck, and what communication or complexity it adds. Avoid parameter-count lookup tables presented as capacity guarantees.
 

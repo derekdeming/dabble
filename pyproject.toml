@@ -1,0 +1,59 @@
+[build-system]
+requires = ["hatchling==1.28.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "dabble"
+version = "0.4.0"
+description = "Composable post-training in Python and PyTorch with explicit distributed compute"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "transformers==4.57.1",
+    "safetensors==0.7.0",
+    "huggingface-hub==0.36.0",
+    "numpy==2.3.5",
+]
+
+[project.optional-dependencies]
+cpu = ["torch==2.10.0"]
+cuda = ["torch==2.10.0; sys_platform == 'linux'"]
+
+[dependency-groups]
+dev = ["pytest==9.0.1", "ruff==0.14.7"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/dabble"]
+
+[tool.uv]
+conflicts = [[{ extra = "cpu" }, { extra = "cuda" }]]
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cpu", extra = "cpu" },
+    { index = "pytorch-cuda", extra = "cuda", marker = "sys_platform == 'linux'" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cuda"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "pretrained: requires the pinned official model and independently generated tensors",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501"]

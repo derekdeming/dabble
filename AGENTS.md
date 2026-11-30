@@ -1,53 +1,48 @@
 # Dabble engineering instructions
 
-## Objective and scope
+## Objective and ownership
 
-- Aim to make Dabble the most minimal, performant, and customizable post-training framework, implemented in Rust wherever practical. Treat this as an engineering goal; comparative claims require reproducible evidence.
-- Build a library of composable training primitives with explicit trainer, generator, inference, environment, and controller boundaries.
-- Target full distributed NVIDIA GPU support, including future FSDP, Megatron, and JAX backends. Keep local execution of smaller models first-class, evaluate MLX for Apple Silicon, and retain CPU correctness experiments on a Mac.
-- Start with RLVR; extend to multi-turn agent/tool-use RL, SFT, and preference training.
-- The trainable backend loads the official SmolLM2 checkpoint and is verified on CPU. Finite estimator experiments remain separate mathematical references. GPU/distributed training and held-out quality improvements need their own evidence.
-- Model validation must use published pretrained weights and the official model implementation as the independent reference. Do not substitute a custom random-weight transformer for an official checkpoint.
+- Build a minimal, performant, customizable post-training library in Python and PyTorch. Comparative performance and quality claims require reproducible evidence.
+- Python owns the training loop, rollout/update ordering, losses, advantages, masks, log probabilities, model execution, optimizers, mixed precision, and distributed compute.
+- Use official PyTorch, Transformers, CUDA/NCCL, and supported backend APIs. Do not recreate model implementations, autograd, or process supervisors.
+- Keep single-device execution in-process. Use torchrun for distributed worker lifecycle. Persistent scheduling and serving are separate future services, not local dependencies.
+- The repository has one production implementation under `src/dabble`. There is no Rust workspace, Candle backend, or cross-language launch protocol. Add native code later only for a substantial implemented workload or measured bottleneck.
+- Preserve trainer, generator, model/inference, environment, and scheduling boundaries. New objectives and environments should be ordinary functions or focused interfaces, without modifying a central registry.
+- Model verification uses published pretrained weights and the official implementation. Synthetic tensors may test operators; a random-weight transformer may not replace model validation.
 
 ## Engineering
 
-- Read the relevant implementation before editing. Fix root causes in existing owners; reuse shared logic.
-- Prefer clear crates, explicit structs/enums, ordinary readable names, and inward dependencies.
-- Keep the public API and mandatory dependencies small. Each abstraction must serve an implemented use case; do not add extension machinery solely for hypothetical future backends.
-- Keep training loops inspectable and customizable through ordinary functions and focused interfaces. A new user objective or environment should not require modifying central dispatch logic or forking the core.
-- Keep single-device execution in-process. Distributed services and their dependencies belong behind explicit boundaries and must not be required by local execution.
-- Make tensor ownership, allocation, transfers, batching, and synchronization explicit. Measure hot paths before adding dispatch, copies, per-token host work, or additional service boundaries.
-- Evaluate performance at matched model, hardware, precision, workload, sampling semantics, and quality budgets. Report framework overhead and time-to-quality separately from raw throughput.
-- Keep domain code independent of transport, persistence, and tensor-framework types.
-- Keep shared values and capability contracts in `dabble-types`. Organize the main framework in `dabble`, with `src/train/` and `src/backends/` as peer modules for learning rules and model execution. Keep backend dependencies opt-in through Cargo features.
-- Independent model verification belongs in `tests`, and runnable training recipes belong in `examples`. Do not confuse verification tooling with the production backend or duplicate package generations.
-- Prefer clean cutovers. Do not add fallback behavior, compatibility shims, duplicated old/new paths, or speculative abstractions.
-- Invalid data must produce an explicit typed error and leave state consistent. Do not silently substitute data or apply a partial optimizer update. Surface failures to callers and operators.
-- Do not add empty crates or claim planned components are implemented.
-- New request paths require explicit deadlines, bounded work/queues/retries, backpressure, cancellation, tracing, and supervised worker lifecycles. Do not run blocking work on async runtime threads.
-- Version any new wire/serialized contract. Persistent-format changes, destructive migrations/data operations, and history rewrites require confirmation.
-- Remote optimizer steps must not be automatically retried after an ambiguous outcome without a protocol establishing whether the update committed.
-- Keep experiment definitions and implementation details separate from measured results.
+- Read relevant implementation, callers, and tests before editing. Fix the owning code and reuse existing functionality.
+- Use small modules, explicit dataclasses/enums/protocols, complete type annotations at public boundaries, and ordinary readable names.
+- Organize code by responsibility: `train`, `models`, `data`, `generation`, `environments`, and `distributed`. Recipes belong in `examples`; independent verification belongs in `tests/reference`.
+- Keep mandatory dependencies small. Select CPU or CUDA installation explicitly. Do not add speculative backends, empty packages, universal tensor wrappers, or extension machinery without a caller.
+- Keep tensor ownership, allocation, transfers, batching, and synchronization visible. Measure hot paths before adding copies, host work, dispatch, or service boundaries.
+- Keep environment/domain contracts independent of model, transport, and persistence implementations. Tensor learning operations remain together in Python/PyTorch.
+- Prefer full cutovers. Do not add fallbacks, compatibility shims, dual paths, runtime monkey patches, shadow execution, or legacy-preserving scaffolding.
+- Validate inputs before mutation. Invalid samples, nonfinite values, missing gradients, and unsupported layouts raise explicit errors. Do not synthesize rewards/probabilities or silently skip parameters.
+- A failed optimizer may have partially mutated model/state. Do not publish a new policy version, reuse the uncertain trainer, or automatically retry. Discard or explicitly recover it.
+- New remote paths need end-to-end and upstream deadlines, bounded concurrency/memory/queues/retries, backpressure, cancellation, tracing, and supervised shutdown. Never block an async event loop with model or blocking environment work.
+- Version public API and serialized contracts. Persistent-format changes, destructive data operations/migrations, broad unrelated rewrites, and history rewrites require confirmation.
+- Checkpoint/resume belongs to the Python compute backend and must consistently capture model, optimizer, RNG, data position, and consumed update identity. No persistent training checkpoint format is implemented yet.
+- State assumptions and validation gaps. Separate recipes and planned capabilities from measured results.
 
-## Documentation and explanations
+## Documentation
 
-- Start with [the engineering guide](.agents/docs/architecture.md) for topic-specific ownership and design guidance. Use [the parallelism strategy skill](.agents/skills/parallelism-strategies/SKILL.md) when sizing or diagnosing distributed compute; its examples are planning calculations, not implemented configurations.
-- Preserve precise equations and technical content while adding explanations that do not require a mathematics background.
-- Define unfamiliar terms and symbols, give concrete examples, and explain the reasoning behind each method, why it is used, its benefits, and its tradeoffs or limitations.
-- Make the explanatory prose useful on its own; readers should not need to decode an equation to understand its purpose or practical consequences.
-- Use GitHub-supported display and inline math for formulas, and verify their actual rendering, including tables. Keep commands and code in code formatting.
-- Apply this standard to future documentation and technical explanations; distinguish intuition, implementation behavior, and measured evidence.
+- Start with [the engineering guide](.agents/docs/architecture.md). Use [the parallelism strategy skill](.agents/skills/parallelism-strategies/SKILL.md) for compute sizing and placement.
+- Explain mechanisms, reasons, benefits, costs, and limitations in plain language. Define unfamiliar terms and symbols; prose must be useful without decoding an equation.
+- Preserve precise mathematics. Use GitHub-supported inline/display math and verify rendered changes, including tables.
+- Document current ownership and runnable commands. Do not preserve obsolete Rust instructions or claim planned integrations exist.
 
 ## Validation
 
-- Run only tests for changed and closely adjacent components; do not run an entire backend test suite.
-- Prefer meaningful numerical, contract, and behavior tests over snapshots or tests that restate implementation.
-- Follow the focused commands in README.md for the initial reference implementation.
-- Do not run Docker builds or Dockerized tests unless exactly eight workers/jobs are configured.
-- Report material assumptions and validation gaps, especially the distinction between CPU reference checks and live GPU/distributed validation.
+- Use Python 3.12 and `uv.lock`. Select `--extra cpu` or, on Linux NVIDIA hardware, `--extra cuda` explicitly.
+- Run focused tests for changed and closely adjacent components; do not run an unrestricted backend suite. Update existing behavior tests, adding strong tests for new contracts or demonstrated gaps.
+- Run Ruff checks/formatting on touched Python code. Follow focused commands in README and the testing guide.
+- Official-model checks require the pinned checkpoint and independent reference artifacts. CPU/Gloo evidence does not establish CUDA/NCCL, FSDP2, multi-node performance, recovery, or held-out quality.
+- Docker builds and Dockerized tests require exactly eight configured jobs/workers. Native torchrun tests use the worker count appropriate to their layout.
 
 ## Git and communication
 
-- Feature branches use `ddeming/<feature>`.
-- Refer to pull requests by descriptive titles and links, not sequential numbers.
-- Repository docs should describe current behavior, the reason for a change, and evidence that supports it.
+- Use `ddeming/<feature>` branches.
+- Refer to pull requests by descriptive titles and links, never sequential numbers.
+- Explain the final behavior, why it changed, validation, material assumptions, and remaining gaps.

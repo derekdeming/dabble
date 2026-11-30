@@ -1,43 +1,35 @@
-# Initial CPU reference results
+# CPU reference results
 
-Observed November 29, 2026, on the local Apple Silicon Mac using Rust 1.92.0 and the committed Cargo.lock. No GPU, model checkpoint, or external inference service was used. These numbers describe the finite experiment only.
+Observed November 29, 2026, on the local Apple Silicon Mac using the locked Python 3.12 environment, PyTorch 2.10.0, and Transformers 4.57.1. These are correctness results, not throughput or held-out quality claims.
 
 ## Exact estimator comparison
 
-Command: `cargo run --locked -p dabble-lab -- compare`
+`uv run --locked --extra cpu pytest tests/test_learning.py -k exact_expected_policy_gradient` enumerates all 27 groups of three actions with probabilities `[0.15, 0.35, 0.50]` and rewards `[0.0, 0.25, 1.0]`. It compares the expected production tensor gradient with an independent analytic gradient.
 
-Three actions have probabilities $\mathbf{p} = [0.15, 0.35, 0.50]$ and rewards $\mathbf{r} = [0.0, 0.25, 1.0]$. Groups have three independent samples. All 27 groups are enumerated, weighted by their exact sampling probabilities.
+| Estimator | Expected reward gradient |
+| --- | --- |
+| REINFORCE | `[-0.088125, -0.118125, 0.206250]` |
+| Group centered | `[-0.058750, -0.078750, 0.137500]` |
+| Leave one out | `[-0.088125, -0.118125, 0.206250]` |
 
-The exact gradient of expected reward with respect to the logits $\mathbf{z}$ is
+The self-including group baseline scales the expected gradient by two thirds in this example; leave-one-out recovers the analytic expectation under the stated sampling assumptions. Separate tests check GRPO population-standard-deviation semantics, exact zero signal for constant groups, invalid numerics, clipping derivatives, and fixed behavior/advantage data. This finite calculation does not rank objectives for language models.
 
-```math
-\nabla_{\mathbf{z}} J
-= [-0.08812500,\,-0.11812500,\,0.20625000].
-```
+## Finite RLVR experiment
 
-| Estimator | Expected gradient | Bias norm | Variance trace |
-| --- | --- | --- | --- |
-| REINFORCE | $`[-0.08812500,\,-0.11812500,\,0.20625000]`$ | 0.00000000 | 0.04948151 |
-| Group centered | $`[-0.05875000,\,-0.07875000,\,0.13750000]`$ | 0.08449760 | 0.02064201 |
-| Leave one out | $`[-0.08812500,\,-0.11812500,\,0.20625000]`$ | 0.00000000 | 0.04644453 |
-| GRPO-style standardization | $`[-0.15754650,\,-0.19383335,\,0.35137985]`$ | 0.17780262 | 0.16497325 |
+Command: `uv run --locked --extra cpu python examples/finite_rlvr.py`.
 
-This checks the implementations against a known gradient. Variance is not directly a quality ranking: some estimators have different expectations/scales. These results cannot establish a best objective for LLM training.
+The task is `(a + b) mod 10` for all 100 decimal-digit pairs. Each task has its own categorical policy, initialized uniformly. With seed 7, eight samples per group, 300 updates, GRPO-style advantages, and SGD learning rate 10.0, the exact mean probability of the correct answer on those training tasks changed from **0.100000 to 0.982466**, after 240,000 sampled actions.
 
-## Finite RLVR training
+This is memorization in a finite policy. The learning rate is not a recommendation for language models. No pretrained transformer or held-out arithmetic generalization is involved.
 
-Command: `cargo run --locked -p dabble-lab -- train`
+## Published model and process groups
 
-- Task: $(a + b) \bmod 10$ for all 100 pairs of decimal digits $a$ and $b$.
-- Policy: one independently trainable categorical distribution per task, initialized uniformly.
-- Seed: 7; estimator: GRPO-style, population standard deviation, $\varepsilon_{\mathrm{adv}} = 10^{-8}$.
-- Group size: 8; updates: 300; SGD learning rate: 10.0 after averaging over all 100 task groups. This is a finite-policy experiment setting, not an LLM learning-rate recommendation.
-- Each rollout is consumed once, immediately, with a matching policy version. Clipping is inactive at the on-policy evaluation point.
-- Total sampled actions: 240,000.
-- Exact mean probability of a correct answer on the training tasks: **0.100000 → 0.982482**.
+The reference checkpoint is SmolLM2-135M at revision `93efa2f097d58c2a74874c7e644dbc9b0cee75a2`: 134,515,008 parameters in 272 distinct trainable tensors. The independent fixed-batch reference objective changed from `0.0` to approximately `-0.13297732` after one SGD update. Dabble's local accumulated update matches the reference within declared tolerances.
 
-This demonstrates that the sampling, verification, advantage, gradient, and update path learns its finite training tasks. There is no pretrained model, learned arithmetic representation, held-out generalization result, or throughput comparison.
+The checks compare logits, token probabilities, every parameter gradient, and updated weights. Two-process DDP, three-process attention tensor parallelism, and two-stage pipeline execution match the same reference. The pipeline check includes tied embedding gradients. Two-process expert tensor parallelism matches an unpartitioned MLP taken from the published checkpoint. Context and expert-dispatch numerical tests use synthetic operator inputs, without pretending to validate a separate model architecture.
 
-## Validation
+The focused local validation covered 19 Python tests across learning, rollout/update lifecycle, distributed operators, and pretrained execution. Worker-failure and watchdog tests exercised actual process termination. See [testing](../.agents/docs/testing.md) and [the pretrained guide](pretrained-backend.md) for commands, artifacts, and numerical tolerances.
 
-Nine focused tests passed across the numerical, group-contract, rollout, and experiment test targets. They include finite differences for both clipping branches and advantage signs, exact baseline expectations, invalid numeric input, mixed/stale groups, multi-step provenance checks, terminal-versus-truncated behavior, environment errors, update atomicity, and learning progress. See README.md for the exact commands.
+## Limits
+
+Both Dabble and the independently written reference use the official Transformers model. This validates Dabble's contracts and partitioning, not an independent transformer implementation. No live NVIDIA, FSDP2, NCCL, multi-node, checkpoint/resume, serving-publication, held-out improvement, or comparative throughput result is recorded here. Historical Rust implementation results are available in Git history; they are not the current runtime or validation commands.

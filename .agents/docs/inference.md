@@ -2,7 +2,9 @@
 
 Inference runs a model to choose its next action. In post-training, generated actions become training data, so the inference engine is part of the learning contract. A fast service that reports probabilities for a different sampler can produce incorrect updates.
 
-The target includes distributed NVIDIA serving and local execution of smaller models. [`Policy::sample`](../../crates/dabble-types/src/trajectory.rs) remains a synchronous local interface with [`TabularPolicy`](../../crates/dabble-lab/src/policy.rs) as its finite implementation. The opt-in Candle backend separately exposes [`TokenSampler` and `token_log_probabilities`](../../crates/dabble/src/backends/candle/sampling.rs) over the official pretrained model. Sampling and differentiable scoring share the temperature transform without top-k/top-p filtering; the sampler records its normalized behavior probability and policy version. `TokenSampler` prepares one vocabulary row on the host and reuses its distribution for independent draws from the same context and policy version. Rebuild it when context, temperature, or weights change. It has no persistent KV cache or optimized generation loop. HTTP serving, routing, and GPU inference remain future work.
+The target includes NVIDIA serving and useful local model execution. The current [sampler](../../src/dabble/generation/sampling.py) samples a group of one-token actions after one official-model forward pass. [Token probabilities](../../src/dabble/data/batch.py) share temperature semantics with differentiable scoring, without implicit top-k/top-p filtering. Every sample carries its actual behavior log probability and policy version. Dropout is disabled while autograd remains available for learning.
+
+The [local rollout function](../../src/dabble/generation/rollout.py) composes a caller-supplied policy and environment. Neither interface supplies remote deadlines or an inference service. Multi-token cached generation, HTTP serving, routing, and distributed serving remain future work. There is no Rust policy or inference implementation to keep in sync.
 
 ## Preserve what actually happened
 

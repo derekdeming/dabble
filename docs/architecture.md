@@ -1,95 +1,75 @@
 # Architecture
 
-## Design objective
+Dabble is a Python/PyTorch post-training framework. The goal is a small public API, visible training loops, and measurable performance at a fixed model, workload, precision, and quality budget. Language choice alone establishes none of those properties.
 
-Dabble aims to be the most minimal, performant, and customizable post-training framework. The implementation strategy is a small Rust framework with explicit data ownership, composable training operations, and replaceable compute and environment implementations. This is a goal, not a claim of demonstrated comparative performance.
+## One production execution path
 
-| Property | Architectural consequence | Evidence to collect |
-| --- | --- | --- |
-| Minimal | Small public contracts, ordinary composition, few mandatory dependencies, one owner per responsibility | Mandatory dependencies and services, public API surface, setup/build cost, and code needed for a complete training loop |
-| Performant | Batch-oriented backend calls, explicit tensor ownership, measured allocation/transfers/synchronization, and work scheduled near the compute | Framework overhead against direct backend execution, peak memory, GPU idle time, transfer volume, throughput/latency, and time to held-out quality |
-| Customizable | Public functions and focused interfaces for objectives, data, rewards, environments, sampling, and training schedules | A user-supplied objective and environment working through public APIs without editing core dispatch or introducing another trainer stack |
+Python owns learning and model execution together. Tokens, activations, gradients, optimizer state, sharding decisions, and collective ordering remain in the PyTorch process. Transformers supplies the official model implementation. There is no custom transformer, Rust training loop, or model-tensor serialization through another language.
 
-Minimality is about concepts and required machinery, not a line-count target. Correct provenance, failure semantics, and numerical validation remain part of the core contract. Customization should expose real control over the training process; growing configuration enums is not sufficient evidence of extensibility.
+The main entry points are ordinary functions and small typed objects:
 
-Begin with an in-process training loop. Add process/service boundaries for a demonstrated placement, isolation, or scaling requirement, and keep their dependencies out of the local path. Maintain one model implementation across compatible sampling and scoring operations, with explicit cache/autograd modes. A separate inference backend must establish numerical and sampling-contract equivalence before integration.
-
-Keep algorithm composition flexible outside expensive compute operations. Batch the work across backend boundaries and make ownership/lifetimes clear enough to avoid unnecessary tensor copies. Introduce static or dynamic dispatch where it improves the actual API; measure its effect on the relevant path instead of assuming either choice is universally best. Rust ownership and modularity support performance, but kernel efficiency, memory behavior, and scheduling still need independent validation.
-
-The finite lab's built-in estimator enum and categorical policy are reference tools. The pretrained backend demonstrates a user-written objective as an ordinary function receiving tensors. New objectives do not require modifying a registry or extending a central enum. Do not generalize the lab tools into a large plugin framework.
-
-## Current implementation
-
-Dabble separates training, rollout generation, policy inference, environment execution, and overall control. Each component has one owner and an explicit Rust interface, so experiments can change a policy objective or environment without rewriting the execution system.
+- [`Trainer`](../src/dabble/train/update.py) owns one local model/optimizer pair and its policy version. The calling recipe supplies the objective and decides when to generate, verify, and update.
+- [`TokenBatch`](../src/dabble/data/batch.py) owns next-token alignment and response normalization. [`Trajectory`](../src/dabble/data/trajectory.py) records actual sampled actions, behavior probabilities, versions, and termination.
+- [`sample_next_tokens`](../src/dabble/generation/sampling.py) computes a prompt distribution once and samples a one-action group. [`rollout`](../src/dabble/generation/rollout.py) handles bounded local environment interaction.
+- [`Environment`](../src/dabble/environments.py) owns observations, transition rules, and verification. A verifier failure is an error, not a negative reward.
+- [`distributed`](../src/dabble/distributed/) owns layout, process groups, model partitioning, and collective operations. It uses native PyTorch execution APIs.
 
 ```mermaid
 flowchart TD
-    subgraph Framework["dabble"]
-        Algorithms["train: advantages, group validation, objectives"]
-        Backend["backends/candle: model execution, sampling, tensor operations"] --> Algorithms
-    end
-    Lab["dabble-lab: mathematical experiments"] --> Agent["dabble-agent: rollout loop"]
-    Lab --> Algorithms
-    Lab --> Gym["dabble-gym: environments"]
-    Agent --> Gym
-    Agent --> Types["dabble-types: shared policy, trajectories, values"]
-    Algorithms --> Types
-    Gym --> Types
-    Backend --> Types
-    Lab --> Types
+    Recipe["Python recipe: training loop"] --> Generate["generation: sample and interact"]
+    Recipe --> Train["train: objectives and update"]
+    Generate --> Environment["environment: transitions and rewards"]
+    Generate --> Models["models: official pretrained execution"]
+    Train --> Models
+    Generate --> Data["data: tokens and provenance"]
+    Train --> Data
+    Recipe --> Distributed["distributed: layouts and collectives"]
+    Distributed --> Torch["PyTorch / CUDA / NCCL"]
+    Models --> Torch
 ```
 
-Model execution, sampling, objectives, and updates run in Rust. Python tooling uses the official Transformers implementation to generate independent verification artifacts. The caller owns model variables, the random-number generator, training schedule, and optimizer update. The agent owns local rollout progression. Environments own reward verification and their terminal state. `dabble::train` owns group validation and scalar objective definitions. `dabble-types` has no dependency on training algorithms or any concrete tensor or model implementation.
+The package structure follows ownership, not a list of future integrations. There are no empty controller, serving, kernel, or optimizer packages. New objectives and environments do not require a registry change or a subclass of a central trainer hierarchy.
 
-`dabble` is the main framework crate. Its `train` and `backends` modules are peers: learning rules define how scored attempts should influence parameters, while compute implementations execute models for both training and inference. For example, an environment returns a `dabble_types::Reward`, `dabble::train` compares it with other rewards, and `dabble::backends::candle` computes the corresponding tensor loss and gradients. The backend's clipped loss uses `dabble::train::ClipRange` to share validated bounds with the scalar calculation.
+## Responsibility boundaries
 
-The small shared-contract crate gives those definitions one owner while keeping environments independent of training implementation. Optional features already keep Candle out of default builds; the reason for the separate `dabble-types` crate is that shared ownership and dependency direction. A new compute implementation can start as another backend module. Split it into a crate only when actual dependency, ownership, or build needs justify that boundary.
-
-The `candle` feature exposes `dabble::backends::candle`; without it, library consumers use `dabble::train` without loading Candle dependencies. The backend loads the published SmolLM2 Llama configuration and safetensors into trainable variables. Its token batch preserves IDs and right-pads sequences. Scoring shifts targets by one token, while response masks exclude prompts and padding. Per-token losses and response-mean reduction are separate operations, so normalization is applied in one visible place.
-
-The independent pretrained-model comparisons live under `crates/dabble/tests/backends`, and the Transformers reference generator lives under `crates/dabble/tests/reference`. The sampled training recipe lives under `crates/dabble/examples`. These exercise the production backend; they are not an alternative implementation of it. There is no separate vendor-named training package or service layer.
-
-`LlamaModel` has no persistent KV state; sampling and scoring execute the same differentiable forward implementation. The CPU example evaluates each prompt once before sampling its group, then scores the resulting batch with gradients. This keeps the initial probability contract inspectable. A production decoder, fused training kernels, and distributed execution still require profiling and validation.
-
-## Contracts that already matter
-
-- A sampled action carries its actual behavior log probability and policy version. Recomputing a log probability after changing the model would change the estimator.
-- Rewards and sampled-action log probabilities are finite. Log probabilities are nonpositive. Invalid values return typed errors.
-- A trajectory is nonempty, records only policy decisions, and distinguishes completion from a step budget being exhausted. Tool/environment observations are not independent policy actions.
-- The synchronous reference update accepts only complete groups with equal initial observations and the expected version at every decision. It rejects mixed-policy trajectories, including a version change within a trajectory.
-- The arithmetic environment has explicit reset/active/completed behavior and an exact reward. An execution failure is an error, not a fabricated negative reward.
-- The finite tabular reference checks its candidate update before replacing parameters. The pretrained example validates all intended gradients before calling Candle's optimizer and advances the policy version only after success. A backend/optimizer failure is fatal to that run: the caller must discard the model or recover a checkpoint, not continue from possibly partial state. No distributed atomic-update guarantee is claimed.
-
-The present synchronous traits are for owned local computations. A step bound does not bound the duration of an arbitrary blocking function. They must not be called with remote HTTP/tool implementations on an async executor. Worker adapters will introduce asynchronous operations with enforceable deadlines.
-
-There is no training-checkpoint/resume or worker wire format yet. Hugging Face files are read as the published model contract; verification artifacts are test data, not a training checkpoint. There are also no external worker identities or exactly-once guarantees. The local examples group tasks by their observation value. Real data ingestion will require explicit dataset/task/trajectory IDs and provenance before asynchronous execution is added.
-
-## Rust ownership as the system grows
-
-| Component | Intended implementation | Boundary |
+| Responsibility | Owner | Reason |
 | --- | --- | --- |
-| Run configuration, data selection, curriculum, evaluation | Rust | Typed run/task/model identities and immutable experiment configuration |
-| Rollout orchestration and agent state | Rust | Owned episodes with action/token provenance and cancellation |
-| Reward verification and tool lifecycle | Rust where practical | Isolated environment execution with explicit outcomes and budgets |
-| Scheduling, queues, worker supervision, policy publication | Rust | Bounded asynchronous runtime, leases, versioned worker protocol |
-| Objective definitions and diagnostics | Rust | Mathematical reference shared by experiments and backend validation |
-| Tensor/autograd and distributed model compute | Rust preferred; select by evidence | Forward/logprob/backward/update/checkpoint operations |
-| Model inference | Explicit backend adapter | Token-in/token-out sampling, exact sampling semantics, weight version |
+| Training loop, generation/update ordering, accumulation | Python recipe and trainer | These are visible research customization points |
+| Losses, advantages, masks, log probabilities | Python/PyTorch | Differentiable operations and normalization stay together |
+| Models, autograd, optimizer, mixed precision | PyTorch and its native backend | State and execution semantics belong to the compute owner |
+| FSDP, tensor/context/expert/pipeline parallelism | Python distributed modules | Model transformations and collective ordering have one owner |
+| Future training checkpoint/resume | Python compute backend | Model, optimizer, RNG, data position, and committed update must agree |
+| Environments and reward verification | Python now; focused native code when justified | User-defined tasks remain straightforward to implement |
+| CPU data processing | Existing native libraries, then measured improvements | Reuse tokenizers and established implementations |
+| Future durable scheduling and fleet routing | A separate service only when required | Placement and reliability requirements justify the boundary |
+| Kernels and communication | Established backend libraries | Optimize the measured execution bottleneck |
 
-The first compute adapter uses [Candle](https://github.com/huggingface/candle), pinned to 0.11.1. It reuses tensor/autograd, linear layers, differentiable normalization/rotary operations, and the native optimizer API. The loader implements the published Llama parameter layout without an initialization fallback. CPU verification uses the official model configuration, pretrained weights, tokenizer, and Transformers implementation. This evidence does not establish GPU performance or distributed-training parity. Do not recreate autograd, collectives, or model operators without a demonstrated need.
+Rust remains an option for a substantial verifier/simulator or a persistent service with a real caller. Introduce a batch-oriented interface for such work. Do not add a binding, Rust planner, or process supervisor merely to create a language split.
 
-Large tensor payloads belong in the compute/data-transfer layer. Rust orchestration should exchange descriptors and ownership information instead of serializing gradients or model weights through generic JSON messages. The RPC/tensor transport choice remains open until the first real model backend establishes its requirements.
+## Scientific contracts
 
-## Requirements before distributed training
+Actual generated token IDs are training inputs; decode/re-encode is not equivalent. Behavior probabilities are captured under the sampling version and held fixed. The local path disables dropout while retaining autograd, so sampling and scoring describe the same policy. Temperature has one shared implementation, with no implicit top-k/top-p truncation.
 
-These are design requirements, not implemented capabilities:
+`mean_response_loss` averages within each response, then across responses. Uneven microbatches are weighted by their response counts. Distributed token averaging is a separate explicit contract: ranks contribute valid-token sums/counts, and normalization accounts for whether gradients are summed or averaged. Context shards are parts of the same examples; they do not multiply the data-parallel batch size.
 
-1. **Versioned provenance:** run/task/trajectory IDs, model/tokenizer revisions, sampling temperature/support, token log probabilities, action masks, termination reason, and policy version per sampled segment. Prompt and tool-result tokens must not acquire policy-loss gradients.
-2. **Bounded lifecycle:** explicit end-to-end and per-worker deadlines, configured concurrency/queue/memory limits, admission control, cancellation, tracked tasks, and graceful drain. Blocking or heavy CPU work belongs on a bounded blocking executor.
-3. **Delivery semantics:** rollout work is at-least-once, with lease expiry and deduplication by stable result identity. Repeated environment actions need their own idempotency contract; a retry must not repeat a non-idempotent tool action silently.
-4. **Optimizer commit semantics:** a named update consumes a declared batch against a declared model version. An ambiguous worker failure requires reconciliation or checkpoint recovery. Sending another optimizer request cannot be assumed safe.
-5. **Weight publication:** publish a complete model version atomically. Sampling workers acknowledge that version. Cache reuse must follow a verified model-version policy. The first real trainer stays synchronous; asynchronous mixtures require an explicit algorithm and captured behavior probabilities.
-6. **Recovery:** checkpoint model, optimizer, RNG, data position, and consumed work consistently. Validate resumed updates against a continuous run. Persistent contracts and migration decisions need separate review.
-7. **Measurement:** held-out quality, sampled/accepted tokens, verifier cost, staleness distribution, update latency, GPU-hours, failure/recovery behavior, and wall time to a fixed quality target.
+A valid local update checks every intended gradient before mutation. A native optimizer may fail after modifying some state. `Trainer` then becomes unusable and does not advance its policy version. It does not promise rollback or automatically retry. Distributed recipes must apply the same rule to the whole worker group.
 
-SFT and preference objectives should reuse model execution, data handling, checkpoint ownership, and evaluation. Multi-turn RL should reuse the environment and trajectory boundaries. Add capabilities at those owners instead of making a separate trainer stack for each workflow.
+## Process lifecycle and placement
+
+Single-device execution stays in-process. Distributed execution uses `torchrun` with a fixed worker allocation and no automatic restarts. `Runtime` owns process groups, collective timeouts, configuration agreement, and an elastic watchdog deadline for the worker job. Torchrun owns signal propagation, sibling termination, and reaping.
+
+The runtime exchanges only small configuration digests for agreement. Tensor payloads use PyTorch collectives. The core library has no RPC service, request queue, durable scheduler, or custom worker wire format. New remote services need separately designed deadlines, admission limits, bounded queues/retries, cancellation, tracing, and idempotency.
+
+Rank arithmetic does not prove a model/layout combination works. Dabble's current CPU evidence covers the combinations listed in [distributed execution](distributed.md). Parameter initialization still loads a complete official checkpoint into host memory before partitioning; this is not a demonstrated memory-optimal loader for models larger than host RAM.
+
+## Recovery and publication
+
+A published Hugging Face model checkpoint is input, not resumable Dabble training state. There is no new persistent checkpoint format in this cutover. Future checkpoint/resume belongs in the Python compute backend using supported PyTorch state APIs, and must include optimizer state, RNG streams, data position, and consumed update identity. Compare interrupted/resumed execution with a continuous run before claiming recovery.
+
+A separate inference fleet would need a complete version-publication protocol: drain generation, transfer and validate all owned tensors, invalidate dependent caches, acknowledge the version, then admit work. The [weight synchronization guide](../.agents/docs/weight_sync.md) owns that future contract. An ambiguous remote optimizer outcome must never be retried as though no update occurred.
+
+## Evidence and limits
+
+The official pretrained tests verify Dabble's batching, objectives, gradients, update semantics, and model partitioning against a separately written reference using the same official Transformers implementation. They do not independently validate Transformers itself. Synthetic tensors test collective operators, not model fidelity.
+
+CPU/Gloo tests cannot establish NCCL correctness, CUDA memory behavior, multi-node throughput, or model quality. FSDP2 and CUDA paths require live NVIDIA checks. Megatron, JAX, MLX, quantized training, asynchronous RL, and production serving remain separate future integrations. Performance claims require matched workloads and measurements of the full generation/verification/update cycle.
