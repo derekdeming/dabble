@@ -99,6 +99,11 @@ impl TokenBatch {
         validate_finite(per_token_loss, "per-token loss")?;
         let mask = self.response_mask.to_dtype(per_token_loss.dtype())?;
         let lengths = self.response_lengths.to_dtype(per_token_loss.dtype())?;
-        Ok(((per_token_loss * mask)?.sum(1)? / lengths)?.mean_all()?)
+        // Avoid summing large, unscaled losses before dividing by response and batch sizes.
+        let denominators = (lengths * self.input_ids.dim(0)? as f64)?.unsqueeze(1)?;
+        let weights = mask.broadcast_div(&denominators)?;
+        let loss = (per_token_loss * weights)?.sum_all()?;
+        validate_finite(&loss, "mean response loss")?;
+        Ok(loss)
     }
 }

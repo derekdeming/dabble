@@ -18,13 +18,15 @@ fn baseline_definitions_and_zero_variance_are_explicit() -> Result<(), Box<dyn s
     );
     let standardized = estimate_advantages(&rewards, AdvantageEstimator::Grpo { epsilon: 1e-8 })?;
     assert!((standardized[0] + 1.0 / (1.0 + 2e-8)).abs() < 1e-12);
-    let constant = [Reward::new(7.0)?; 4];
     for estimator in [
         AdvantageEstimator::GroupCentered,
         AdvantageEstimator::LeaveOneOut,
         AdvantageEstimator::Grpo { epsilon: 1e-8 },
     ] {
-        assert_eq!(estimate_advantages(&constant, estimator)?, vec![0.0; 4]);
+        for (value, count) in [(7.0, 4), (1.0, 7), (0.1, 7)] {
+            let constant = vec![Reward::new(value)?; count];
+            assert_eq!(estimate_advantages(&constant, estimator)?, vec![0.0; count]);
+        }
         assert!(estimate_advantages(&rewards[..1], estimator).is_err());
     }
     Ok(())
@@ -86,5 +88,14 @@ fn invalid_numbers_are_errors_without_numerical_substitution()
     }
     let extreme = [Reward::new(f64::MAX)?, Reward::new(-f64::MAX)?];
     assert!(estimate_advantages(&extreme, AdvantageEstimator::Grpo { epsilon: 1e-8 }).is_err());
+    for epsilon in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+        assert!(
+            estimate_advantages(
+                &[Reward::new(1.0)?; 7],
+                AdvantageEstimator::Grpo { epsilon }
+            )
+            .is_err()
+        );
+    }
     Ok(())
 }

@@ -29,17 +29,26 @@ pub fn estimate_advantages(
     if matches!(estimator, AdvantageEstimator::Reinforce) {
         return Ok(rewards.iter().map(|r| r.value()).collect());
     }
+    if let AdvantageEstimator::Grpo { epsilon } = estimator
+        && (!epsilon.is_finite() || epsilon <= 0.0)
+    {
+        return Err(TrainingError::InvalidParameter {
+            field: "GRPO epsilon",
+        });
+    }
+    // Equal rewards carry no relative signal. Avoid introducing one through rounded means.
+    if rewards
+        .iter()
+        .all(|reward| reward.value() == rewards[0].value())
+    {
+        return Ok(vec![0.0; rewards.len()]);
+    }
     let count = rewards.len() as f64;
     let mean: f64 = rewards.iter().map(|r| r.value() / count).sum();
     let centered: Vec<f64> = rewards.iter().map(|r| r.value() - mean).collect();
     let scale = match estimator {
         AdvantageEstimator::LeaveOneOut => count / (count - 1.0),
         AdvantageEstimator::Grpo { epsilon } => {
-            if !epsilon.is_finite() || epsilon <= 0.0 {
-                return Err(TrainingError::InvalidParameter {
-                    field: "GRPO epsilon",
-                });
-            }
             let variance: f64 = centered.iter().map(|value| value * value / count).sum();
             if !variance.is_finite() {
                 return Err(TrainingError::NonFinite {

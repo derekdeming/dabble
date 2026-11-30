@@ -25,29 +25,47 @@ pub fn token_log_probabilities(logits: &Tensor, temperature: f64) -> Result<Tens
     Ok(result)
 }
 
-/// Sample one vocabulary row on the host and record the actual normalized distribution.
-/// This correctness sampler transfers one vocabulary row; it is not a GPU decoding engine.
-pub fn sample_token(
-    logits: &Tensor,
-    temperature: f64,
+/// An immutable sampling distribution for one context and policy version.
+/// Normalize and transfer the vocabulary row once, then reuse it for independent draws.
+/// Rebuild when context, temperature, or weights change; this is a host sampler, not a GPU decoder.
+pub struct TokenSampler {
+    weights: Vec<f64>,
+    distribution: WeightedIndex<f64>,
+    log_total: f64,
     version: PolicyVersion,
-    rng: &mut impl Rng,
-) -> Result<Sample<u32>> {
-    let vocabulary = logits.dims1()?;
-    if vocabulary > u32::MAX as usize {
-        return Err(BackendError::InvalidInput(
-            "vocabulary exceeds U32 token IDs",
-        ));
+}
+
+impl TokenSampler {
+    pub fn new(logits: &Tensor, temperature: f64, version: PolicyVersion) -> Result<Self> {
+        let vocabulary = logits.dims1()?;
+        if vocabulary > u32::MAX as usize {
+            return Err(BackendError::InvalidInput(
+                "vocabulary exceeds U32 token IDs",
+            ));
+        }
+        let weights = token_log_probabilities(&logits.detach(), temperature)?
+            .exp()?
+            .to_dtype(candle_core::DType::F64)?
+            .to_vec1::<f64>()?;
+        let distribution = WeightedIndex::new(&weights)?;
+        let log_total = distribution.total_weight().ln();
+        Ok(Self {
+            weights,
+            distribution,
+            log_total,
+            version,
+        })
     }
-    let weights = token_log_probabilities(&logits.detach(), temperature)?
-        .exp()?
-        .to_dtype(candle_core::DType::F64)?
-        .to_vec1::<f64>()?;
-    let total: f64 = weights.iter().sum();
-    let action = WeightedIndex::new(&weights)?.sample(rng);
-    Ok(Sample {
-        action: action as u32,
-        behavior_log_probability: LogProbability::new((weights[action] / total).ln())?,
-        policy_version: version,
-    })
+
+    /// Record the normalized probability used to draw this token, with its fixed policy version.
+    pub fn sample(&self, rng: &mut impl Rng) -> Result<Sample<u32>> {
+        let action = self.distribution.sample(rng);
+        Ok(Sample {
+            action: action as u32,
+            behavior_log_probability: LogProbability::new(
+                self.weights[action].ln() - self.log_total,
+            )?,
+            policy_version: self.version,
+        })
+    }
 }

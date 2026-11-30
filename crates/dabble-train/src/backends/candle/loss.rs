@@ -32,7 +32,12 @@ pub fn clipped_surrogate(
     let advantages = advantages.detach();
     let surrogate = (&ratio * &advantages)?;
     let bounded = (ratio.clamp(clipping.lower(), clipping.upper())? * advantages)?;
-    let loss = surrogate.minimum(&bounded)?.neg()?;
+    // At a tie, retain the unclipped derivative, matching the scalar contract.
+    // Candle's nested minimum/clamp averages derivatives at exact boundaries.
+    let loss = surrogate
+        .le(&bounded)?
+        .where_cond(&surrogate, &bounded)?
+        .neg()?;
     validate_finite(&loss, "clipped surrogate")?;
     Ok(loss)
 }
