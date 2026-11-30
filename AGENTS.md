@@ -20,6 +20,14 @@
 - Remote optimizer steps must not be automatically retried after an ambiguous outcome without a protocol establishing whether the update committed.
 - Keep experiment definitions and implementation details separate from measured results.
 
+## Documentation and explanations
+
+- Preserve precise equations and technical content while adding explanations that do not require a mathematics background.
+- Define unfamiliar terms and symbols, give concrete examples, and explain the reasoning behind each method, why it is used, its benefits, and its tradeoffs or limitations.
+- Make the explanatory prose useful on its own; readers should not need to decode an equation to understand its purpose or practical consequences.
+- Use GitHub-supported display and inline math for formulas, and verify their actual rendering, including tables. Keep commands and code in code formatting.
+- Apply this standard to future documentation and technical explanations; distinguish intuition, implementation behavior, and measured evidence.
+
 ## Validation
 
 - Run only tests for changed and closely adjacent components; do not run an entire backend test suite.
