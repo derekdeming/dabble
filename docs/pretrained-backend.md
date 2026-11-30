@@ -38,7 +38,7 @@ F32 computation is verified on CPU. The loader promotes the checkpoint's floatin
 
 ## Prepare the official model and independent reference
 
-From the repository root, with Rust and uv installed:
+Install rustup and uv, then run the following commands from the repository root. The pinned Rust 1.98.1 toolchain is used on Mac and Linux; Candle's x86 code requires newer intrinsic APIs than the repository's original Rust 1.92 toolchain provided.
 
 ```sh
 uv run --python 3.12 crates/dabble-train/tests/reference/prepare_smollm2.py \

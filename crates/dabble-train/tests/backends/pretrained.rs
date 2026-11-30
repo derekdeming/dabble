@@ -169,7 +169,12 @@ fn official_smollm2_logits_gradients_and_rl_update_match_transformers() -> TestR
     let maximum_scores = compare("token log probabilities", &current, behavior, 2e-4, 2e-5)?;
     println!("Forward max errors: logits={maximum_logits:.3e}, token scores={maximum_scores:.3e}");
     let mut advantage_values = Vec::new();
-    for group in reference.rewards.chunks_exact(2) {
+    let (groups, remainder) = reference.rewards.as_chunks::<2>();
+    assert!(
+        remainder.is_empty(),
+        "reference contains an incomplete reward group"
+    );
+    for group in groups {
         let rewards = group
             .iter()
             .map(|&reward| Reward::new(reward))

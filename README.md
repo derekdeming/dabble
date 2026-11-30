@@ -27,7 +27,7 @@ The model loads its published weights; the backend does not invent a model or in
 
 ## Inspect the estimator mathematics
 
-Install Rust with rustup; the repository pins Rust 1.92.0. No model downloads, Python environment, containers, or GPU are needed for these experiments.
+Install Rust with rustup; the repository pins Rust 1.98.1. No model downloads, Python environment, containers, or GPU are needed for these experiments.
 
 ```sh
 cargo run --locked -p dabble-lab -- compare
