@@ -17,8 +17,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      DABBLE_REFERENCE_DIR: ${{ runner.temp }}/dabble-smollm2-reference
-      HF_HUB_CACHE: ${{ runner.temp }}/huggingface
       CARGO_BUILD_JOBS: 4
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -40,6 +38,9 @@ jobs:
         with:
           version: "0.11.30"
       - name: Prepare the independent pretrained CPU reference
+        env:
+          DABBLE_REFERENCE_DIR: ${{ runner.temp }}/dabble-smollm2-reference
+          HF_HUB_CACHE: ${{ runner.temp }}/huggingface
         run: |
           uv venv --python 3.12 "$RUNNER_TEMP/dabble-reference-env"
           uv pip install --python "$RUNNER_TEMP/dabble-reference-env/bin/python" --torch-backend cpu 'torch==2.9.1' 'transformers==4.57.1' 'huggingface-hub==0.36.0' 'safetensors==0.7.0' 'numpy==2.3.5'
@@ -49,6 +50,7 @@ jobs:
           reference = json.loads((pathlib.Path(os.environ['DABBLE_REFERENCE_DIR']) / 'reference.json').read_text())
           with open(os.environ['GITHUB_ENV'], 'a') as stream:
               stream.write('DABBLE_MODEL_DIR=' + reference['model_directory'] + '\n')
+              stream.write('DABBLE_REFERENCE_DIR=' + os.environ['DABBLE_REFERENCE_DIR'] + '\n')
           PY
       - name: Compare official-model logits, all gradients, and one update
         run: cargo test --locked --release -p dabble-train --features candle --test pretrained -- --ignored --nocapture
