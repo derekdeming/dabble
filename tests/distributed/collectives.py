@@ -1,6 +1,7 @@
 """Two-rank numerical checks against independent unpartitioned calculations."""
 
 import copy
+import os
 import sys
 import time
 
@@ -161,6 +162,9 @@ def gradient_check(runtime):
 if __name__ == "__main__":
     mode = sys.argv[1]
     job_seconds = 2 if mode == "deadline" else 60
+    if mode == "deadline" and int(os.environ["RANK"]) == 1:
+        # One timer must expire while a sibling still has time remaining.
+        time.sleep(1)
     with Runtime(
         Parallelism(context=2, experts=2), device="cpu", limits=Limits(15, job_seconds), run_id=mode
     ) as runtime:

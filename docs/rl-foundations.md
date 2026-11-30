@@ -146,9 +146,9 @@ The ratio compares the probability of the same action in the same history under 
 
 This clipping bounds part of the incentive, not the actual probability change or the distance between whole policies. Shared parameters and other samples can still move a probability beyond the interval. A narrower interval can make learning more conservative; a wider interval permits larger incentives but can make data reuse less stable. Clipping also deliberately changes the estimator, and a token-wise ratio alone does not solve every mismatch in a long, off-policy trajectory.
 
-The implementation returns both the scalar loss and its derivative with respect to the current log probability. Finite-difference tests check positive and negative advantages on both sides of the clipping interval. This is a scalar mathematical reference, not a complete GPU loss implementation or an original-GRPO reproduction.
+The tensor implementation returns a loss for each token, and PyTorch autograd computes its derivative with respect to the current log probability. Independent scalar expressions and finite-difference tests check positive and negative advantages on both sides of the clipping interval. These checks establish the objective's local arithmetic; they do not reproduce the complete original GRPO training system or establish GPU performance.
 
-A **finite-difference check** nudges an input slightly in each direction, observes how much the loss changes, and compares that measured slope with the derivative returned by the implementation. It is a small, independent check on the arithmetic, especially useful where clipping changes which expression supplies the gradient.
+A **finite-difference check** nudges an input slightly in each direction, observes how much the loss changes, and compares that measured slope with the autograd derivative. It is a small, independent check on the arithmetic, especially useful where clipping changes which expression supplies the gradient.
 
 The finite training example consumes each rollout batch once, immediately, at its generating policy version. Thus $\rho = 1$ when the gradient is evaluated: clipping is inactive in that experiment. The tests exercise clipping separately. A zero centered scalar loss at that point can still have a nonzero gradient, because each action has a different derivative.
 

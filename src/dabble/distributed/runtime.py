@@ -5,6 +5,7 @@ import json
 import logging
 import math
 import os
+import signal
 from contextlib import ExitStack
 from dataclasses import asdict, dataclass
 from datetime import timedelta
@@ -94,7 +95,12 @@ class Runtime:
             expires(
                 after=self.limits.job_seconds,
                 scope=self.run_id,
-                client=FileTimerClient(os.environ["TORCHELASTIC_TIMER_FILE"]),
+                # The file watchdog also signals its agent. SIGTERM lets
+                # torchrun terminate/reap every sibling, including workers
+                # whose own timer has not expired yet.
+                client=FileTimerClient(
+                    os.environ["TORCHELASTIC_TIMER_FILE"], signal=signal.SIGTERM
+                ),
             )
         )
         try:
