@@ -119,7 +119,9 @@ Observed with the default CPU backend on the local Apple Silicon Mac:
 
 The controlled reference loss decreased from zero to **-0.13298** in both implementations, within the test's stated tolerance. This reference batch differs from the sampled example above.
 
-F32 computations on different libraries can accumulate rounding differences. Gradient components near zero can have a misleadingly large percentage difference. The gradient checks therefore bound each tensor's RMS error by an absolute floor of 0.0000001 plus 0.1% of its reference RMS, and its largest component error by 0.00001 plus 0.1% of its reference peak. Checking both prevents an average from hiding a large outlier. Updated parameters are additionally compared element by element with an absolute-plus-relative tolerance of 0.000001. Logits and loss have their own tighter explicit bounds in the test. These are numerical agreement checks, not a claim of bitwise equality.
+F32 computations on different libraries and CPU architectures can accumulate rounding differences. Gradient components near zero can have a misleadingly large percentage difference. The gradient checks therefore bound each tensor's RMS error by an absolute floor of 0.0000001 plus 0.1% of its reference RMS, and its largest component error by 0.00001 plus 0.1% of its reference peak. Checking both prevents an average from hiding a large outlier. Updated parameters are additionally compared element by element with an absolute-plus-relative tolerance of 0.000001.
+
+Logits and token log probabilities use a per-value absolute bound of 0.0005 plus 0.01% of the reference magnitude. Full logits must also meet a relative L2 error limit of 0.003%, before and after the update. Loss values must agree within 0.0001. The whole-output check prevents the per-value allowance near zero from concealing a widespread discrepancy. These are numerical agreement checks, not a claim of bitwise equality; checkpoint hashes, shapes, parameter inventory, and masks are checked separately and exactly.
 
 ## Current limits and failure behavior
 
