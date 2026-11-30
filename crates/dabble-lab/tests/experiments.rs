@@ -10,7 +10,7 @@ use dabble_lab::{
     policy::TabularPolicy,
     training::{ExperimentConfig, train_addition},
 };
-use dabble_train::AdvantageEstimator;
+use dabble_train::{AdvantageEstimator, ClipRange};
 
 #[test]
 fn exact_enumeration_recovers_the_policy_gradient_and_centering_bias()
@@ -81,7 +81,12 @@ fn failed_updates_do_not_partially_change_parameters_or_policy_version()
     let groups = vec![vec![good.clone(), good.clone()], vec![good, stale]];
     assert!(
         policy
-            .update(&groups, AdvantageEstimator::LeaveOneOut, 1.0, 0.2)
+            .update(
+                &groups,
+                AdvantageEstimator::LeaveOneOut,
+                1.0,
+                ClipRange::new(0.2)?
+            )
             .is_err()
     );
     assert_eq!(policy.probabilities(task), before);

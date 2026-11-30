@@ -22,6 +22,8 @@ dabble-agent = { path = "crates/dabble-agent" }
 thiserror = "2"
 rand = "0.9"
 clap = { version = "4", features = ["derive"] }
+candle-core = { version = "=0.11.1", default-features = false }
+candle-nn = { version = "=0.11.1", default-features = false }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

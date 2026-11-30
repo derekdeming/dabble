@@ -2,7 +2,7 @@ use std::num::NonZeroUsize;
 
 use dabble_agent::{RolloutError, rollout};
 use dabble_gym::addition::{AdditionEnvironment, AdditionError, AdditionTask, TASKS};
-use dabble_train::AdvantageEstimator;
+use dabble_train::{AdvantageEstimator, ClipRange};
 use thiserror::Error;
 
 use crate::{LabError, policy::TabularPolicy};
@@ -62,7 +62,12 @@ pub fn train_addition(config: ExperimentConfig) -> Result<ExperimentResult, Expe
             }
             groups.push(group);
         }
-        policy.update(&groups, config.estimator, config.learning_rate, 0.2)?;
+        policy.update(
+            &groups,
+            config.estimator,
+            config.learning_rate,
+            ClipRange::new(0.2).map_err(LabError::from)?,
+        )?;
     }
     Ok(ExperimentResult {
         initial_expected_reward,

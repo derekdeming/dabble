@@ -1,5 +1,5 @@
 use dabble_core::{LogProbability, Reward};
-use dabble_train::{AdvantageEstimator, clipped_policy_loss, estimate_advantages};
+use dabble_train::{AdvantageEstimator, ClipRange, clipped_policy_loss, estimate_advantages};
 
 #[test]
 fn baseline_definitions_and_zero_variance_are_explicit() -> Result<(), Box<dyn std::error::Error>> {
@@ -37,14 +37,18 @@ fn clipped_gradient_matches_finite_differences_for_both_advantage_signs()
     for advantage in [-1.7, 1.7] {
         for ratio in [0.5_f64, 0.9, 1.1, 1.5] {
             let current = -2.0 + ratio.ln();
-            let loss =
-                clipped_policy_loss(LogProbability::new(current)?, behavior, advantage, 0.2)?;
+            let loss = clipped_policy_loss(
+                LogProbability::new(current)?,
+                behavior,
+                advantage,
+                ClipRange::new(0.2)?,
+            )?;
             let evaluate = |offset| -> Result<f64, Box<dyn std::error::Error>> {
                 Ok(clipped_policy_loss(
                     LogProbability::new(current + offset)?,
                     behavior,
                     advantage,
-                    0.2,
+                    ClipRange::new(0.2)?,
                 )?
                 .value)
             };
@@ -68,9 +72,17 @@ fn invalid_numbers_are_errors_without_numerical_substitution()
     }
     assert!(LogProbability::new(0.01).is_err());
     let current = LogProbability::new(-1.0)?;
-    assert!(clipped_policy_loss(current, LogProbability::new(-1000.0)?, 1.0, 0.2).is_err());
+    assert!(
+        clipped_policy_loss(
+            current,
+            LogProbability::new(-1000.0)?,
+            1.0,
+            ClipRange::new(0.2)?
+        )
+        .is_err()
+    );
     for epsilon in [0.0, -0.1, 1.0, f64::NAN] {
-        assert!(clipped_policy_loss(current, current, 1.0, epsilon).is_err());
+        assert!(ClipRange::new(epsilon).is_err());
     }
     let extreme = [Reward::new(f64::MAX)?, Reward::new(-f64::MAX)?];
     assert!(estimate_advantages(&extreme, AdvantageEstimator::Grpo { epsilon: 1e-8 }).is_err());

@@ -2,6 +2,34 @@ use dabble_core::LogProbability;
 
 use crate::TrainingError;
 
+/// A validated symmetric clipping interval shared by scalar and tensor implementations.
+#[derive(Clone, Copy, Debug)]
+pub struct ClipRange {
+    lower: f64,
+    upper: f64,
+}
+
+impl ClipRange {
+    pub fn new(epsilon: f64) -> Result<Self, TrainingError> {
+        if !epsilon.is_finite() || epsilon <= 0.0 || epsilon >= 1.0 {
+            return Err(TrainingError::InvalidParameter {
+                field: "clip epsilon",
+            });
+        }
+        Ok(Self {
+            lower: 1.0 - epsilon,
+            upper: 1.0 + epsilon,
+        })
+    }
+
+    pub fn lower(self) -> f64 {
+        self.lower
+    }
+    pub fn upper(self) -> f64 {
+        self.upper
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct PolicyLoss {
     pub value: f64,
@@ -15,19 +43,14 @@ pub fn clipped_policy_loss(
     current: LogProbability,
     behavior: LogProbability,
     advantage: f64,
-    clip_epsilon: f64,
+    clipping: ClipRange,
 ) -> Result<PolicyLoss, TrainingError> {
-    if !clip_epsilon.is_finite() || clip_epsilon <= 0.0 || clip_epsilon >= 1.0 {
-        return Err(TrainingError::InvalidParameter {
-            field: "clip epsilon",
-        });
-    }
     if !advantage.is_finite() {
         return Err(TrainingError::InvalidParameter { field: "advantage" });
     }
     let ratio = (current.value() - behavior.value()).exp();
     let surrogate = ratio * advantage;
-    let bounded = ratio.clamp(1.0 - clip_epsilon, 1.0 + clip_epsilon) * advantage;
+    let bounded = ratio.clamp(clipping.lower(), clipping.upper()) * advantage;
     if !ratio.is_finite() || !surrogate.is_finite() || !bounded.is_finite() {
         return Err(TrainingError::NonFinite {
             operation: "policy loss",
