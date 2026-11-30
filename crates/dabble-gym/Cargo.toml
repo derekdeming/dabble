@@ -1,0 +1,13 @@
+[package]
+name = "dabble-gym"
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+dabble-core.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,10 @@
+/target/
+.DS_Store
+.env
+.env.*
+!.env.example
+/runs/
+/checkpoints/
+/datasets/
+/.venv/
+__pycache__/

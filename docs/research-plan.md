@@ -1,0 +1,46 @@
+# Research and implementation plan
+
+## Objective
+
+Build a system that makes RL understandable and makes meaningful improvements measurable. Reliable training semantics and reproducible evidence on a specified workload are the foundation. Modular backends, policy objectives, asynchronous generation, environments, and correction mechanisms should serve clearly defined experiments and operational requirements.
+
+## Completed foundation
+
+- Rust domain contracts, environment transitions, and local rollout ownership.
+- REINFORCE, group-centered, leave-one-out, and GRPO-style advantages.
+- Clipped policy-loss value and analytic derivative, with numerical validation.
+- Exact expectation/variance comparison and an actual reward-driven finite training run.
+- Tests for failure atomicity, sample provenance, truncation, and environment lifecycle.
+
+## First real-model RLVR milestone
+
+Use a small pretrained causal language model on one NVIDIA GPU and a fixed, verifiable task set. Select the exact model, dataset revisions, and GPU after confirming available hardware; the earlier Inkling serving model is not the initial training target.
+
+1. Implement a token-preserving backend path: prompt encoding, sampling, actual behavior log probabilities, EOS/length termination, and teacher-forced scoring of those same tokens.
+2. Establish Rust tensor-backend feasibility for that model. Compare logits, gradients, optimizer updates, and memory against an independently implemented reference on small fixtures before a training run. A deliberate external compute adapter remains an option when a required capability is unavailable in Rust.
+3. Run synchronous RLVR with one explicit advantage/reduction definition, fixed decoding parameters, and no hidden reward substitution.
+4. Track training and held-out reward, entropy, length, zero-signal groups, gradient/ratio diagnostics, sampled tokens, verifier calls, and wall time.
+5. Verify checkpoint/resume consistency and failure behavior before distributed scheduling.
+
+Acceptance is a reproducible real-model run with correct token/logprob alignment and a held-out evaluation, not an assertion that every configuration improves a benchmark. The current CPU lab does not satisfy this milestone.
+
+## Research questions worth testing
+
+| Question | Controlled comparison | What would count as improvement |
+| --- | --- | --- |
+| Where should rollout compute go? | Fixed sampling versus adaptive allocation, matched total tokens and verifier cost; count discarded/zero-signal work | Higher held-out quality at the same total budget across seeds and task difficulties |
+| Can we assign credit more usefully? | Outcome reward versus verified intermediate/turn-level feedback with the same task split | Better long-horizon success after including additional verifier cost and checking for shortcuts |
+| How much stale data is useful? | Synchronous baseline versus a measured staleness schedule with captured behavior probabilities | Less wall time to a fixed quality target without uncounted extra GPUs or tokens |
+| Which objective changes actually matter? | Change only the baseline, normalization, clipping, or reduction at a time | Reproducible quality/compute improvement with gradient and distribution diagnostics |
+
+These are research hypotheses, not claims of novelty. [DAPO](https://arxiv.org/abs/2503.14476), [GSPO](https://arxiv.org/abs/2507.18071), and [AReaL](https://arxiv.org/abs/2505.24298) already address related problems. Each proposed experiment needs a more specific literature comparison before we call its result new.
+
+Start with sampling allocation after the synchronous model baseline. It connects directly to the zero-signal group behavior that the local lab exposes and has a clear cost-accounting test. Keep a fixed-sampling control; filtering groups can change the task distribution and hide substantial compute waste.
+
+## Distributed execution and additional workflows
+
+- **Distributed RLVR:** Rust worker supervision, bounded queues, deadlines, leases, result deduplication, versioned publication, and a real tensor-transfer path. Start synchronous, then add explicitly measured overlap and stale-data handling.
+- **Multi-turn agent/tool-use RL:** real isolated environments, tool/action masks, per-turn policy provenance, partial-episode semantics, cancellation, and independently bounded tool execution. Run long-horizon credit-assignment experiments here.
+- **SFT and preference training:** reuse backend execution, model/checkpoint ownership, token handling, and evaluation. Add objective-specific data contracts without another orchestration stack.
+
+For every performance claim, record hardware and GPU count, model/data revisions, precision, sampling parameters, task split, seeds, training/evaluation budgets, and failures. Compare against pinned, reproducible baseline configurations on the same workload. Report time-to-quality alongside throughput and sample efficiency.

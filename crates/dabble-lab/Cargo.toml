@@ -1,0 +1,18 @@
+[package]
+name = "dabble-lab"
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+dabble-core.workspace = true
+dabble-train.workspace = true
+dabble-gym.workspace = true
+dabble-agent.workspace = true
+thiserror.workspace = true
+rand.workspace = true
+clap.workspace = true
+
+[lints]
+workspace = true

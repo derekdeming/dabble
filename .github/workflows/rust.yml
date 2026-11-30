@@ -1,0 +1,31 @@
+name: Rust reference checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  reference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Install the pinned Rust toolchain
+        run: rustup toolchain install 1.92.0 --profile minimal --component rustfmt --component clippy
+      - name: Check formatting and lints
+        run: |
+          cargo fmt --all -- --check
+          cargo clippy --locked -p dabble-core -p dabble-train -p dabble-gym -p dabble-agent -p dabble-lab --all-targets -- -D warnings
+      - name: Check numerical and trajectory contracts
+        run: cargo test --locked -p dabble-train --test numerics --test groups
+      - name: Check rollout lifecycle and verifier
+        run: cargo test --locked -p dabble-agent --test rollouts
+      - name: Check exact gradients and reward-driven learning
+        run: cargo test --locked -p dabble-lab --test experiments
