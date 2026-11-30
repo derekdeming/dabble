@@ -2,7 +2,7 @@
 
 Minimal, performant, customizable post-training in Rust.
 
-Dabble's goal is to make post-training easy to understand, efficient to execute, and straightforward to change. It is a library of composable training primitives, with distributed NVIDIA GPUs as the execution target and local Mac development. The first workflow is reinforcement learning with verifiable rewards (RLVR). Multi-turn agent learning, supervised fine-tuning, and preference optimization will build on the same core.
+Dabble's goal is to make post-training easy to understand, efficient to execute, and straightforward to change. It is a library of composable training primitives, with full distributed NVIDIA GPU support as the target and local execution of smaller models as a first-class requirement. FSDP, Megatron, and JAX are future backend targets; MLX is being evaluated for Apple Silicon. The first workflow is reinforcement learning with verifiable rewards (RLVR). Multi-turn agent learning, supervised fine-tuning, and preference optimization will build on the same core.
 
 **Current status:** a trainable Rust backend loads the official [HuggingFaceTB/SmolLM2-135M](https://huggingface.co/HuggingFaceTB/SmolLM2-135M) weights and tokenizer. CPU checks compare logits, every parameter gradient, and one update against the official Transformers implementation. A sampled RLVR example supports built-in and user-written objectives. Distributed execution, GPU training, checkpoint/resume, and held-out capability improvements remain unverified or unimplemented.
 
@@ -59,6 +59,8 @@ The production model backend lives in `dabble-train/src/backends/candle` and is 
 - [Research plan](docs/research-plan.md): progression from RLVR to multi-turn agents and the experiments needed to substantiate an improvement over existing systems.
 - [Architecture](docs/architecture.md): Rust ownership, compute backend choices, and distributed correctness requirements.
 - [Pretrained backend](docs/pretrained-backend.md): official weights, CPU training, independent verification, customization, and current limits.
+- [Engineering guides](.agents/docs/architecture.md): implementation map, backend design choices, training and inference contracts, development, and focused validation.
+- [Parallelism strategy skill](.agents/skills/parallelism-strategies/SKILL.md): reason about memory, communication, and GPU placement before choosing a distributed layout.
 
 ## Validate the implemented components
 

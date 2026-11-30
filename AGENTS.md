@@ -4,7 +4,7 @@
 
 - Aim to make Dabble the most minimal, performant, and customizable post-training framework, implemented in Rust wherever practical. Treat this as an engineering goal; comparative claims require reproducible evidence.
 - Build a library of composable training primitives with explicit trainer, generator, inference, environment, and controller boundaries.
-- Target distributed NVIDIA GPUs. Keep CPU correctness experiments runnable on a Mac.
+- Target full distributed NVIDIA GPU support, including future FSDP, Megatron, and JAX backends. Keep local execution of smaller models first-class, evaluate MLX for Apple Silicon, and retain CPU correctness experiments on a Mac.
 - Start with RLVR; extend to multi-turn agent/tool-use RL, SFT, and preference training.
 - The trainable backend loads the official SmolLM2 checkpoint and is verified on CPU. Finite estimator experiments remain separate mathematical references. GPU/distributed training and held-out quality improvements need their own evidence.
 - Model validation must use published pretrained weights and the official model implementation as the independent reference. Do not substitute a custom random-weight transformer for an official checkpoint.
@@ -31,6 +31,7 @@
 
 ## Documentation and explanations
 
+- Start with [the engineering guide](.agents/docs/architecture.md) for topic-specific ownership and design guidance. Use [the parallelism strategy skill](.agents/skills/parallelism-strategies/SKILL.md) when sizing or diagnosing distributed compute; its examples are planning calculations, not implemented configurations.
 - Preserve precise equations and technical content while adding explanations that do not require a mathematics background.
 - Define unfamiliar terms and symbols, give concrete examples, and explain the reasoning behind each method, why it is used, its benefits, and its tradeoffs or limitations.
 - Make the explanatory prose useful on its own; readers should not need to decode an equation to understand its purpose or practical consequences.
