@@ -6,8 +6,8 @@ version.workspace = true
 publish.workspace = true
 
 [dependencies]
-dabble-core.workspace = true
-dabble-train.workspace = true
+dabble-types.workspace = true
+dabble.workspace = true
 dabble-gym.workspace = true
 dabble-agent.workspace = true
 thiserror.workspace = true

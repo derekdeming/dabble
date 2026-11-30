@@ -1,6 +1,6 @@
-use dabble_core::LogProbability;
+use dabble_types::LogProbability;
 
-use crate::TrainingError;
+use super::TrainingError;
 
 /// A validated symmetric clipping interval shared by scalar and tensor implementations.
 #[derive(Clone, Copy, Debug)]

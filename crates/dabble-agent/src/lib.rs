@@ -2,8 +2,8 @@
 
 use std::num::NonZeroUsize;
 
-use dabble_core::{ContractError, Decision, EpisodeEnd, Policy, Trajectory};
 use dabble_gym::{Environment, Transition};
+use dabble_types::{ContractError, Decision, EpisodeEnd, Policy, Trajectory};
 use thiserror::Error;
 
 #[derive(Debug, Error)]

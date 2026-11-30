@@ -2,11 +2,9 @@ use std::{collections::HashMap, error::Error, fs::File, io::Read, path::PathBuf}
 
 use candle_core::{DType, Device, Tensor};
 use candle_nn::{Optimizer, SGD};
-use dabble_core::Reward;
-use dabble_train::backends::candle::{
-    LlamaModel, TokenBatch, clipped_surrogate, validate_gradients,
-};
-use dabble_train::{AdvantageEstimator, ClipRange, estimate_advantages};
+use dabble::backends::candle::{LlamaModel, TokenBatch, clipped_surrogate, validate_gradients};
+use dabble::train::{AdvantageEstimator, ClipRange, estimate_advantages};
+use dabble_types::Reward;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 

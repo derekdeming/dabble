@@ -1,5 +1,5 @@
 use candle_core::{D, Tensor};
-use dabble_core::{LogProbability, PolicyVersion, Sample};
+use dabble_types::{LogProbability, PolicyVersion, Sample};
 use rand::{
     Rng,
     distr::{Distribution, weighted::WeightedIndex},

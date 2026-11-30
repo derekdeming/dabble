@@ -19,7 +19,7 @@ These are design objectives. Dabble has not yet established comparative performa
 Start with the [pretrained backend guide](docs/pretrained-backend.md) to download the pinned checkpoint, prepare an independent reference, and run one CPU RL update:
 
 ```sh
-cargo run --locked --release -p dabble-train --features candle --example smollm2_rlvr -- \
+cargo run --locked --release -p dabble --features candle --example smollm2_rlvr -- \
     --model-dir "$DABBLE_MODEL_DIR"
 ```
 
@@ -45,13 +45,23 @@ Dabble separates training, rollout generation, policy inference, environments, a
 
 | Crate | Implemented responsibility |
 | --- | --- |
-| `dabble-core` | Validated rewards/log probabilities, policy versions, samples, trajectories, and the local policy capability |
-| `dabble-train` | Training algorithms, group validation, objectives, and opt-in model-execution backends |
+| `dabble-types` | Shared contracts: validated rewards/log probabilities, policy versions, samples, trajectories, and the local policy interface |
+| `dabble` | Main framework: `train` contains learning rules; peer module `backends` contains model execution |
 | `dabble-gym` | Environment transitions and an exact arithmetic verifier |
 | `dabble-agent` | Bounded local rollout loop, completion/truncation distinction, and error propagation |
 | `dabble-lab` | Experiment composition, a finite categorical backend, exact gradient comparisons, and CLI |
 
-The production model backend lives in `dabble-train/src/backends/candle` and is enabled with the `candle` feature. Candle is the underlying tensor/autograd library; Dabble owns the model-loading, sampling/scoring, and training contracts around it. Validation tools live in `tests`, and runnable recipes live in `examples`. The caller owns the training loop and optimizer. See [architecture](docs/architecture.md) for ownership and distributed-system requirements.
+The public API follows those responsibilities:
+
+```rust
+use dabble::train::{AdvantageEstimator, ClipRange};
+use dabble::backends::candle::{LlamaModel, TokenBatch, TokenSampler};
+use dabble_types::{PolicyVersion, Reward, Trajectory};
+```
+
+`dabble-types` gives agents, environments, and backends one definition of a sample or reward without making environments depend on training algorithms. `dabble::train` owns advantage estimation, group validation, and scalar objectives. `dabble::backends` owns model computation used for both training and sampling. These are modules in the same framework crate, so a local loop calls them directly in-process.
+
+The production model backend lives in `crates/dabble/src/backends/candle` and is enabled with the `candle` feature. Candle is the underlying tensor/autograd library; Dabble owns the model-loading, sampling/scoring, and training contracts around it. Validation tools live in `tests`, and runnable recipes live in `examples`. The caller owns the training loop and optimizer. See [architecture](docs/architecture.md) for ownership and distributed-system requirements.
 
 ## Learn and extend
 
@@ -66,11 +76,11 @@ The production model backend lives in `dabble-train/src/backends/candle` and is 
 
 ```sh
 cargo fmt --all -- --check
-cargo clippy --locked -p dabble-core -p dabble-train -p dabble-gym -p dabble-agent -p dabble-lab --features dabble-train/candle --all-targets -- -D warnings
-cargo test --locked -p dabble-train --test numerics --test groups
+cargo clippy --locked -p dabble-types -p dabble -p dabble-gym -p dabble-agent -p dabble-lab --features dabble/candle --all-targets -- -D warnings
+cargo test --locked -p dabble --test numerics --test groups
 cargo test --locked -p dabble-agent --test rollouts
 cargo test --locked -p dabble-lab --test experiments
-cargo test --locked -p dabble-train --features candle --test tensor_contracts
+cargo test --locked -p dabble --features candle --test tensor_contracts
 ```
 
 These focused tests check finite-difference gradients, exact estimator expectations, invalid numerical inputs, group provenance, truncation, environment failures, atomic parameter updates, and an actual reward-driven learning loop.

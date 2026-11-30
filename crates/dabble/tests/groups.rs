@@ -1,7 +1,7 @@
-use dabble_core::{
+use dabble::train::{AdvantageEstimator, TrainingError, advantages_for_group};
+use dabble_types::{
     Decision, EpisodeEnd, LogProbability, PolicyVersion, Reward, Sample, Trajectory,
 };
-use dabble_train::{AdvantageEstimator, TrainingError, advantages_for_group};
 
 fn trajectory(
     task: u8,

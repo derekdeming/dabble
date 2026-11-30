@@ -1,5 +1,5 @@
 [package]
-name = "dabble-core"
+name = "dabble-types"
 edition.workspace = true
 rust-version.workspace = true
 version.workspace = true

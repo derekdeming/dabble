@@ -2,7 +2,7 @@
 
 ## Design objective
 
-Dabble aims to be the most minimal, performant, and customizable post-training framework. The implementation strategy is a small Rust core with explicit data ownership, composable training operations, and replaceable compute and environment implementations. This is a goal, not a claim of demonstrated comparative performance.
+Dabble aims to be the most minimal, performant, and customizable post-training framework. The implementation strategy is a small Rust framework with explicit data ownership, composable training operations, and replaceable compute and environment implementations. This is a goal, not a claim of demonstrated comparative performance.
 
 | Property | Architectural consequence | Evidence to collect |
 | --- | --- | --- |
@@ -24,25 +24,30 @@ Dabble separates training, rollout generation, policy inference, environment exe
 
 ```mermaid
 flowchart TD
-    subgraph Train["dabble-train"]
-        Algorithms["advantages, validation, objectives"]
-        Backend["backends/candle: pretrained model + tensor operations"] --> Algorithms
+    subgraph Framework["dabble"]
+        Algorithms["train: advantages, group validation, objectives"]
+        Backend["backends/candle: model execution, sampling, tensor operations"] --> Algorithms
     end
     Lab["dabble-lab: mathematical experiments"] --> Agent["dabble-agent: rollout loop"]
     Lab --> Algorithms
     Lab --> Gym["dabble-gym: environments"]
     Agent --> Gym
-    Agent --> Core["dabble-core: policy + trajectories + values"]
-    Algorithms --> Core
-    Gym --> Core
-    Backend --> Core
+    Agent --> Types["dabble-types: shared policy, trajectories, values"]
+    Algorithms --> Types
+    Gym --> Types
+    Backend --> Types
+    Lab --> Types
 ```
 
-Model execution, sampling, objectives, and updates run in Rust. Python tooling uses the official Transformers implementation to generate independent verification artifacts. The caller owns model variables, the random-number generator, training schedule, and optimizer update. The agent owns local rollout progression. Environments own reward verification and their terminal state. The training crate owns group validation and scalar objective definitions. Core has no dependency on any concrete tensor or model implementation.
+Model execution, sampling, objectives, and updates run in Rust. Python tooling uses the official Transformers implementation to generate independent verification artifacts. The caller owns model variables, the random-number generator, training schedule, and optimizer update. The agent owns local rollout progression. Environments own reward verification and their terminal state. `dabble::train` owns group validation and scalar objective definitions. `dabble-types` has no dependency on training algorithms or any concrete tensor or model implementation.
 
-`dabble-train` owns the production training primitives and backend implementations. The `candle` feature exposes `dabble_train::backends::candle`; without it, library consumers use the tensor-independent algorithms without loading Candle dependencies. The backend loads the published SmolLM2 Llama configuration and safetensors into trainable variables. Its token batch preserves IDs and right-pads sequences. Scoring shifts targets by one token, while response masks exclude prompts and padding. Per-token losses and response-mean reduction are separate operations, so normalization is applied in one visible place. `ClipRange` supplies the shared validated clipping bounds for scalar and tensor calculations.
+`dabble` is the main framework crate. Its `train` and `backends` modules are peers: learning rules define how scored attempts should influence parameters, while compute implementations execute models for both training and inference. For example, an environment returns a `dabble_types::Reward`, `dabble::train` compares it with other rewards, and `dabble::backends::candle` computes the corresponding tensor loss and gradients. The backend's clipped loss uses `dabble::train::ClipRange` to share validated bounds with the scalar calculation.
 
-The independent pretrained-model comparisons live under `dabble-train/tests/backends`, and the Transformers reference generator lives under `dabble-train/tests/reference`. The sampled training recipe lives under `dabble-train/examples`. These exercise the production backend; they are not an alternative implementation of it. There is no separate vendor-named training package or service layer.
+The small shared-contract crate gives those definitions one owner while keeping environments independent of training implementation. Optional features already keep Candle out of default builds; the reason for the separate `dabble-types` crate is that shared ownership and dependency direction. A new compute implementation can start as another backend module. Split it into a crate only when actual dependency, ownership, or build needs justify that boundary.
+
+The `candle` feature exposes `dabble::backends::candle`; without it, library consumers use `dabble::train` without loading Candle dependencies. The backend loads the published SmolLM2 Llama configuration and safetensors into trainable variables. Its token batch preserves IDs and right-pads sequences. Scoring shifts targets by one token, while response masks exclude prompts and padding. Per-token losses and response-mean reduction are separate operations, so normalization is applied in one visible place.
+
+The independent pretrained-model comparisons live under `crates/dabble/tests/backends`, and the Transformers reference generator lives under `crates/dabble/tests/reference`. The sampled training recipe lives under `crates/dabble/examples`. These exercise the production backend; they are not an alternative implementation of it. There is no separate vendor-named training package or service layer.
 
 `LlamaModel` has no persistent KV state; sampling and scoring execute the same differentiable forward implementation. The CPU example evaluates each prompt once before sampling its group, then scores the resulting batch with gradients. This keeps the initial probability contract inspectable. A production decoder, fused training kernels, and distributed execution still require profiling and validation.
 

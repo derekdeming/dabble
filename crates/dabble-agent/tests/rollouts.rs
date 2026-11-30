@@ -1,16 +1,16 @@
 use std::{io, num::NonZeroUsize};
 
 use dabble_agent::{RolloutError, rollout};
-use dabble_core::{EpisodeEnd, LogProbability, Policy, PolicyVersion, Reward, Sample};
 use dabble_gym::{
     Environment, Transition,
     addition::{AdditionEnvironment, AdditionTask},
 };
+use dabble_types::{EpisodeEnd, LogProbability, Policy, PolicyVersion, Reward, Sample};
 
 struct CorrectDigit;
 
 impl Policy<AdditionTask, usize> for CorrectDigit {
-    type Error = dabble_core::ContractError;
+    type Error = dabble_types::ContractError;
     fn sample(&mut self, observation: &AdditionTask) -> Result<Sample<usize>, Self::Error> {
         Ok(Sample {
             action: observation.answer(),

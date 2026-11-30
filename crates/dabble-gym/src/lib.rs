@@ -2,7 +2,7 @@
 
 pub mod addition;
 
-use dabble_core::Reward;
+use dabble_types::Reward;
 
 pub enum Transition<Observation> {
     Continue {

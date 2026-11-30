@@ -4,11 +4,11 @@ use std::{error::Error, io, path::PathBuf, time::Instant};
 use candle_core::{Device, IndexOp, Tensor};
 use candle_nn::{Optimizer, SGD};
 use clap::{Parser, ValueEnum};
-use dabble_core::{Decision, EpisodeEnd, PolicyVersion, Reward, Trajectory};
-use dabble_train::backends::candle::{
+use dabble::backends::candle::{
     LlamaModel, TokenBatch, TokenSampler, clipped_surrogate, validate_gradients,
 };
-use dabble_train::{AdvantageEstimator, ClipRange, advantages_for_group};
+use dabble::train::{AdvantageEstimator, ClipRange, advantages_for_group};
+use dabble_types::{Decision, EpisodeEnd, PolicyVersion, Reward, Trajectory};
 use rand::{SeedableRng, rngs::StdRng};
 use tokenizers::Tokenizer;
 
@@ -36,7 +36,7 @@ enum Objective {
 
 fn train_step(
     arguments: &Arguments,
-    objective: impl Fn(&Tensor, &Tensor, &Tensor) -> dabble_train::backends::candle::Result<Tensor>,
+    objective: impl Fn(&Tensor, &Tensor, &Tensor) -> dabble::backends::candle::Result<Tensor>,
 ) -> Result<(), Box<dyn Error>> {
     if arguments.samples_per_prompt < 2
         || !arguments.learning_rate.is_finite()

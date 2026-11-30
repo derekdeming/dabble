@@ -1,8 +1,8 @@
 [package]
-name = "dabble-train"
+name = "dabble"
 edition.workspace = true
 rust-version.workspace = true
-version = "0.2.0"
+version = "0.3.0"
 publish.workspace = true
 
 [features]
@@ -12,7 +12,7 @@ cuda = ["candle", "candle-core/cuda", "candle-nn/cuda"]
 accelerate = ["candle", "candle-core/accelerate", "candle-nn/accelerate"]
 
 [dependencies]
-dabble-core.workspace = true
+dabble-types.workspace = true
 thiserror.workspace = true
 candle-core = { workspace = true, optional = true }
 candle-nn = { workspace = true, optional = true }

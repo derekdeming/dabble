@@ -4,8 +4,8 @@ pub mod comparison;
 pub mod policy;
 pub mod training;
 
-use dabble_core::ContractError;
-use dabble_train::TrainingError;
+use dabble::train::TrainingError;
+use dabble_types::ContractError;
 use thiserror::Error;
 
 #[derive(Debug, Error)]

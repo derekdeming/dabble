@@ -1,6 +1,6 @@
-use dabble_core::{LogProbability, Policy, PolicyVersion, Sample, Trajectory};
+use dabble::train::{AdvantageEstimator, ClipRange, advantages_for_group, clipped_policy_loss};
 use dabble_gym::addition::{ACTIONS, AdditionTask, TASKS};
-use dabble_train::{AdvantageEstimator, ClipRange, advantages_for_group, clipped_policy_loss};
+use dabble_types::{LogProbability, Policy, PolicyVersion, Sample, Trajectory};
 use rand::{
     SeedableRng,
     distr::{Distribution, weighted::WeightedIndex},

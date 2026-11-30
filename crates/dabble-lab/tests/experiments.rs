@@ -1,16 +1,16 @@
 use std::num::NonZeroUsize;
 
+use dabble::train::{AdvantageEstimator, ClipRange};
 use dabble_agent::rollout;
-use dabble_core::{
-    Decision, EpisodeEnd, LogProbability, PolicyVersion, Reward, Sample, Trajectory,
-};
 use dabble_gym::addition::{AdditionEnvironment, AdditionTask};
 use dabble_lab::{
     comparison::compare_estimator,
     policy::TabularPolicy,
     training::{ExperimentConfig, train_addition},
 };
-use dabble_train::{AdvantageEstimator, ClipRange};
+use dabble_types::{
+    Decision, EpisodeEnd, LogProbability, PolicyVersion, Reward, Sample, Trajectory,
+};
 
 #[test]
 fn exact_enumeration_recovers_the_policy_gradient_and_centering_bias()

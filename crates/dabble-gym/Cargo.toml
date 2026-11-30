@@ -6,7 +6,7 @@ version.workspace = true
 publish.workspace = true
 
 [dependencies]
-dabble-core.workspace = true
+dabble-types.workspace = true
 thiserror.workspace = true
 
 [lints]

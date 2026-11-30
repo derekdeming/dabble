@@ -8,22 +8,22 @@ Run from the repository root. Select the row affected by the change; do not run 
 
 | Changed behavior | Command | Evidence |
 | --- | --- | --- |
-| Advantage calculation or scalar loss | `cargo test --locked -p dabble-train --test numerics` | Baseline definitions, zero spread, numerical rejection, and gradients on both clipping branches |
-| Task/version/completion grouping | `cargo test --locked -p dabble-train --test groups` | Mixed tasks, stale or mixed policy versions, and incomplete episodes are rejected |
+| Advantage calculation or scalar loss | `cargo test --locked -p dabble --test numerics` | Baseline definitions, zero spread, numerical rejection, and gradients on both clipping branches |
+| Task/version/completion grouping | `cargo test --locked -p dabble --test groups` | Mixed tasks, stale or mixed policy versions, and incomplete episodes are rejected |
 | Rollout or environment lifecycle | `cargo test --locked -p dabble-agent --test rollouts` | Completion at the step boundary differs from truncation; environment errors propagate |
 | Finite policy or experiment composition | `cargo test --locked -p dabble-lab --test experiments` | Exact gradient expectations, learning progress, and failed-update atomicity |
-| Tensor loss, token masks, or sampling | `cargo test --locked -p dabble-train --features candle --test tensor_contracts` | Agreement with scalar clipping, fixed behavior/advantage data, response normalization, temperature, and invalid input/gradient rejection |
+| Tensor loss, token masks, or sampling | `cargo test --locked -p dabble --features candle --test tensor_contracts` | Agreement with scalar clipping, fixed behavior/advantage data, response normalization, temperature, and invalid input/gradient rejection |
 
-For model loading, forward/backward, or optimizer changes, prepare the official checkpoint and independent artifacts using [the pretrained guide](../../docs/pretrained-backend.md), then explicitly run `cargo test --locked --release -p dabble-train --features candle --test pretrained -- --ignored --nocapture`. This target requires `DABBLE_MODEL_DIR` and `DABBLE_REFERENCE_DIR`; it compares logits, all parameter gradients, and one update. Do not substitute random-weight model tests for published-model verification.
+For model loading, forward/backward, or optimizer changes, prepare the official checkpoint and independent artifacts using [the pretrained guide](../../docs/pretrained-backend.md), then explicitly run `cargo test --locked --release -p dabble --features candle --test pretrained -- --ignored --nocapture`. This target requires `DABBLE_MODEL_DIR` and `DABBLE_REFERENCE_DIR`; it compares logits, all parameter gradients, and one update. Do not substitute random-weight model tests for published-model verification.
 
-Shared core contract changes can affect several rows; inspect their callers and choose those adjacent targets. For an unchanged test target with one relevant behavior, Cargo also accepts a test-name filter after the target arguments.
+Shared contract changes in `dabble-types` can affect several rows; inspect their callers and choose those adjacent targets. For an unchanged test target with one relevant behavior, Cargo also accepts a test-name filter after the target arguments.
 
 For Rust edits:
 
 ```sh
 cargo fmt --all -- --check
-# Example: a change confined to the training crate.
-cargo clippy --locked -p dabble-train --all-targets -- -D warnings
+# Example: a change confined to the framework crate.
+cargo clippy --locked -p dabble --all-targets -- -D warnings
 ```
 
 Expand lint targets to affected callers when a public interface changes. The complete set used by CI is recorded in [the workflow](../../.github/workflows/rust.yml), not maintained as a second independent script here.

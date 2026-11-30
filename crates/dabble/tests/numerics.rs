@@ -1,5 +1,5 @@
-use dabble_core::{LogProbability, Reward};
-use dabble_train::{AdvantageEstimator, ClipRange, clipped_policy_loss, estimate_advantages};
+use dabble::train::{AdvantageEstimator, ClipRange, clipped_policy_loss, estimate_advantages};
+use dabble_types::{LogProbability, Reward};
 
 #[test]
 fn baseline_definitions_and_zero_variance_are_explicit() -> Result<(), Box<dyn std::error::Error>> {

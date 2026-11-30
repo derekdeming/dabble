@@ -1,4 +1,4 @@
-use crate::ClipRange;
+use crate::train::ClipRange;
 use candle_core::{Tensor, Var, backprop::GradStore};
 
 use super::{BackendError, Result, validate_finite};
