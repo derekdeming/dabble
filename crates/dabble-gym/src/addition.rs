@@ -1,7 +1,7 @@
 //! Finite arithmetic environment for checking the RL loop, not an LLM benchmark.
 
 use crate::{Environment, Transition};
-use dabble_core::{ContractError, Reward};
+use dabble_types::{ContractError, Reward};
 use thiserror::Error;
 
 pub const ACTIONS: usize = 10;

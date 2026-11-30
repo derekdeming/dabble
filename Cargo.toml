@@ -1,8 +1,8 @@
 [workspace]
 resolver = "3"
 members = [
-    "crates/dabble-core",
-    "crates/dabble-train",
+    "crates/dabble-types",
+    "crates/dabble",
     "crates/dabble-gym",
     "crates/dabble-agent",
     "crates/dabble-lab",
@@ -15,8 +15,8 @@ version = "0.1.0"
 publish = false
 
 [workspace.dependencies]
-dabble-core = { path = "crates/dabble-core" }
-dabble-train = { path = "crates/dabble-train" }
+dabble-types = { path = "crates/dabble-types" }
+dabble = { path = "crates/dabble" }
 dabble-gym = { path = "crates/dabble-gym" }
 dabble-agent = { path = "crates/dabble-agent" }
 thiserror = "2"

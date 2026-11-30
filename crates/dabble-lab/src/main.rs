@@ -1,11 +1,11 @@
 use std::{num::NonZeroUsize, process::ExitCode};
 
 use clap::{Parser, Subcommand, ValueEnum};
+use dabble::train::AdvantageEstimator;
 use dabble_lab::{
     comparison::compare_estimator,
     training::{ExperimentConfig, train_addition},
 };
-use dabble_train::AdvantageEstimator;
 
 #[derive(Parser)]
 #[command(

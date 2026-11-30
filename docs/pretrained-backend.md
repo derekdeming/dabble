@@ -6,18 +6,18 @@ The training path is Rust. Python runs the official Transformers model independe
 
 ## Where the implementation belongs
 
-`dabble-train` is the training library. Candle is a tensor/autograd dependency, comparable in responsibility to a numerical engine: it performs tensor operations and differentiates them. Dabble adds the published-model loading contract, trainable model forward pass, token alignment, sampling provenance, masking, and objective composition. Those are reusable production capabilities, not an evaluation script.
+`dabble` is the framework library. Its `train` module owns learning rules, and its peer `backends` module owns model execution for training and sampling. `dabble-types` owns the shared samples, rewards, and policy contracts. Candle is a tensor/autograd dependency: it performs tensor operations and differentiates them. Dabble adds the published-model loading contract, trainable model forward pass, token alignment, sampling provenance, masking, and objective composition. Those are reusable production capabilities, not an evaluation script.
 
 | Location | Responsibility |
 | --- | --- |
-| `crates/dabble-train/src/advantages.rs` and `objective.rs` | Tensor-independent algorithm primitives and validated clipping bounds |
-| `crates/dabble-train/src/backends/candle/` | The concrete tensor-execution backend and its batch/loss/sampling operations |
-| `crates/dabble-train/src/backends/candle/models/llama.rs` | Published model configuration, pretrained-weight loading, and differentiable Llama execution |
-| `crates/dabble-train/tests/backends/` | Checks that the production implementation agrees with independent evidence |
-| `crates/dabble-train/tests/reference/` | Tooling that runs official Transformers to generate comparison artifacts |
-| `crates/dabble-train/examples/` | User-facing examples composing a training loop from the public API |
+| `crates/dabble/src/train/advantages.rs` and `objective.rs` | Tensor-independent algorithm primitives and validated clipping bounds |
+| `crates/dabble/src/backends/candle/` | The concrete tensor-execution backend and its batch/loss/sampling operations |
+| `crates/dabble/src/backends/candle/models/llama.rs` | Published model configuration, pretrained-weight loading, and differentiable Llama execution |
+| `crates/dabble/tests/backends/` | Checks that the production implementation agrees with independent evidence |
+| `crates/dabble/tests/reference/` | Tooling that runs official Transformers to generate comparison artifacts |
+| `crates/dabble/examples/` | User-facing examples composing a training loop from the public API |
 
-The backend is explicitly enabled with `--features candle`. Library users import its operations from `dabble_train::backends::candle`. Keeping this dependency optional preserves a small default training crate and leaves the implementation boundary visible without adding a generic service or plugin system.
+The backend is explicitly enabled with `--features candle`. Library users import its operations from `dabble::backends::candle` and learning rules from `dabble::train`. Keeping this dependency optional preserves a small default framework crate and leaves the implementation boundary visible without adding a generic service or plugin system.
 
 ## What this backend does
 
@@ -41,7 +41,7 @@ F32 computation is verified on CPU. The loader promotes the checkpoint's floatin
 Install rustup and uv, then run the following commands from the repository root. The pinned Rust 1.98.1 toolchain is used on Mac and Linux; Candle's x86 code requires newer intrinsic APIs than the repository's original Rust 1.92 toolchain provided.
 
 ```sh
-uv run --python 3.12 crates/dabble-train/tests/reference/prepare_smollm2.py \
+uv run --python 3.12 crates/dabble/tests/reference/prepare_smollm2.py \
     --download --output-dir /tmp/dabble-smollm2-reference
 
 export DABBLE_REFERENCE_DIR=/tmp/dabble-smollm2-reference
@@ -60,10 +60,10 @@ The reference uses fixed text completions, including different response lengths,
 ## Run a sampled RL update
 
 ```sh
-cargo run --locked --release -p dabble-train --features candle --example smollm2_rlvr -- \
+cargo run --locked --release -p dabble --features candle --example smollm2_rlvr -- \
     --model-dir "$DABBLE_MODEL_DIR"
 
-cargo run --locked --release -p dabble-train --features candle --example smollm2_rlvr -- \
+cargo run --locked --release -p dabble --features candle --example smollm2_rlvr -- \
     --model-dir "$DABBLE_MODEL_DIR" --objective reinforce
 ```
 
@@ -79,7 +79,7 @@ On macOS, `--features accelerate` explicitly enables Candle's Apple Accelerate s
 
 The caller owns the model, optimizer, reward function, sampling parameters, and policy version. `TokenBatch` preserves token IDs and right-pads sequences. Its response mask determines which next-token predictions contribute to training; prompt tokens and padding do not contribute loss.
 
-`TokenSampler::new(&logits, temperature, version)` prepares a distribution from one vocabulary row. Calling `sampler.sample(&mut rng)` repeatedly draws independent tokens without repeating normalization, host transfer, and distribution construction. This is useful when several attempts start from the same prompt. The sampler is an immutable snapshot: construct a new one after changing the context, temperature, or model weights. Otherwise it still draws from the previous distribution. This API replaces `sample_token` in `dabble-train` 0.2.0.
+`TokenSampler::new(&logits, temperature, version)` prepares a distribution from one vocabulary row. Calling `sampler.sample(&mut rng)` repeatedly draws independent tokens without repeating normalization, host transfer, and distribution construction. This is useful when several attempts start from the same prompt. The sampler is an immutable snapshot: construct a new one after changing the context, temperature, or model weights. Otherwise it still draws from the previous distribution.
 
 The core of an update, once its tensors and optimizer are prepared, is:
 
@@ -108,7 +108,7 @@ Three numerical details preserve this learning contract:
 ## Verify the full pretrained model
 
 ```sh
-cargo test --locked --release -p dabble-train --features candle --test pretrained -- --ignored --nocapture
+cargo test --locked --release -p dabble --features candle --test pretrained -- --ignored --nocapture
 ```
 
 The explicit test requires the two environment variables above. CI prepares the official checkpoint and independent reference, then runs this test; the test's `ignore` attribute prevents ordinary offline test commands from unexpectedly requiring a model download.

@@ -1,16 +1,14 @@
-//! Training algorithms and explicitly selected model-execution backends.
+//! Tensor-independent learning rules, group validation, and policy objectives.
 //!
-//! Core advantage and scalar-objective operations do not require a tensor engine.
-//! Enable `candle` for the trainable pretrained-model backend; the caller owns its training loop.
+//! The caller composes these primitives with a model backend and owns the training loop.
 
 mod advantages;
-pub mod backends;
 mod objective;
 
 pub use advantages::{AdvantageEstimator, advantages_for_group, estimate_advantages};
 pub use objective::{ClipRange, PolicyLoss, clipped_policy_loss};
 
-use dabble_core::{ContractError, PolicyVersion};
+use dabble_types::{ContractError, PolicyVersion};
 use thiserror::Error;
 
 #[derive(Debug, Error, PartialEq)]

@@ -1,9 +1,9 @@
 use candle_core::{DType, Device, IndexOp, Tensor, Var};
-use dabble_core::{LogProbability, PolicyVersion};
-use dabble_train::backends::candle::{
+use dabble::backends::candle::{
     TokenBatch, TokenSampler, clipped_surrogate, token_log_probabilities, validate_gradients,
 };
-use dabble_train::{ClipRange, clipped_policy_loss};
+use dabble::train::{ClipRange, clipped_policy_loss};
+use dabble_types::{LogProbability, PolicyVersion};
 use rand::{SeedableRng, rngs::StdRng};
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;

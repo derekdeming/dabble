@@ -27,9 +27,9 @@ pub enum BackendError {
     #[error(transparent)]
     Tensor(#[from] candle_core::Error),
     #[error(transparent)]
-    Contract(#[from] dabble_core::ContractError),
+    Contract(#[from] dabble_types::ContractError),
     #[error(transparent)]
-    Training(#[from] crate::TrainingError),
+    Training(#[from] crate::train::TrainingError),
     #[error(transparent)]
     Sampling(#[from] rand::distr::weighted::Error),
     #[error(transparent)]

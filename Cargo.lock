@@ -411,18 +411,27 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5614204febbc33cc07a2806aa6440b904ac012b68eecc37f4493ea4a76455a3d"
 
 [[package]]
-name = "dabble-agent"
-version = "0.1.0"
+name = "dabble"
+version = "0.3.0"
 dependencies = [
- "dabble-core",
- "dabble-gym",
+ "candle-core",
+ "candle-nn",
+ "clap",
+ "dabble-types",
+ "rand",
+ "serde",
+ "serde_json",
+ "sha2",
  "thiserror 2.0.21",
+ "tokenizers",
 ]
 
 [[package]]
-name = "dabble-core"
+name = "dabble-agent"
 version = "0.1.0"
 dependencies = [
+ "dabble-gym",
+ "dabble-types",
  "thiserror 2.0.21",
 ]
 
@@ -430,7 +439,7 @@ dependencies = [
 name = "dabble-gym"
 version = "0.1.0"
 dependencies = [
- "dabble-core",
+ "dabble-types",
  "thiserror 2.0.21",
 ]
 
@@ -439,28 +448,19 @@ name = "dabble-lab"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "dabble",
  "dabble-agent",
- "dabble-core",
  "dabble-gym",
- "dabble-train",
+ "dabble-types",
  "rand",
  "thiserror 2.0.21",
 ]
 
 [[package]]
-name = "dabble-train"
-version = "0.2.0"
+name = "dabble-types"
+version = "0.1.0"
 dependencies = [
- "candle-core",
- "candle-nn",
- "clap",
- "dabble-core",
- "rand",
- "serde",
- "serde_json",
- "sha2",
  "thiserror 2.0.21",
- "tokenizers",
 ]
 
 [[package]]

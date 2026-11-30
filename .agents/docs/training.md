@@ -18,7 +18,7 @@ This ordering makes provenance easy to inspect. Overlapping generation and train
 
 ## Existing entry points
 
-The [`smollm2_rlvr` example](../../crates/dabble-train/examples/smollm2_rlvr.rs) loads official pretrained weights and performs one CPU RLVR update, with either the clipped loss or a user-written objective. Follow [the pretrained guide](../../docs/pretrained-backend.md) for checkpoint preparation and invocation. The caller owns model variables, optimizer, sampling, rewards, and policy version; new objectives are ordinary functions rather than registry entries.
+The [`smollm2_rlvr` example](../../crates/dabble/examples/smollm2_rlvr.rs) loads official pretrained weights and performs one CPU RLVR update, with either the clipped loss or a user-written objective. Follow [the pretrained guide](../../docs/pretrained-backend.md) for checkpoint preparation and invocation. The caller owns model variables, optimizer, sampling, rewards, and policy version; new objectives are ordinary functions rather than registry entries.
 
 `TokenBatch` preserves sampled token IDs, shifts targets for next-token scoring, and masks prompts and padding. `mean_response_loss` averages within each response and then across responses. `clipped_surrogate` and the scalar objective share validated `ClipRange` bounds. All intended gradients are checked before the optimizer runs. An optimizer failure during mutation does not roll back weights; the example stops rather than publish or reuse a possibly partial update.
 

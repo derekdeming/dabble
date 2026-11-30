@@ -9,11 +9,11 @@ Continuous integration (CI) runs repeatable checks on a proposed change. Its val
 | Check | What it covers |
 | --- | --- |
 | Formatting and Clippy | Rust formatting and compiler-backed lint checks for the five existing crates, including test targets with the Candle feature enabled |
-| `dabble-train`: `numerics`, `groups` | Scalar numerical calculations and training group contracts |
+| `dabble`: `numerics`, `groups` | Scalar numerical calculations and training group contracts |
 | `dabble-agent`: `rollouts` | Local episode lifecycle and verifier behavior |
 | `dabble-lab`: `experiments` | Exact estimator comparison, finite learning, and atomic policy updates |
-| `dabble-train`: `tensor_contracts` | Tensor losses, masks, response normalization, sampling, and gradient validation |
-| `dabble-train`: `pretrained` | Official checkpoint identity, logits, all parameter gradients, and one update against an independently prepared Transformers reference |
+| `dabble`: `tensor_contracts` | Tensor losses, masks, response normalization, sampling, and gradient validation |
+| `dabble`: `pretrained` | Official checkpoint identity, logits, all parameter gradients, and one update against an independently prepared Transformers reference |
 | `smollm2_rlvr` examples | Sampled CPU RLVR with the clipped objective and a user-supplied objective |
 
 These are selected integration targets, not an unrestricted backend test sweep. See [testing](testing.md) for local commands and how to select the relevant target.

@@ -1,5 +1,5 @@
-use dabble_core::{LogProbability, Reward};
-use dabble_train::{AdvantageEstimator, ClipRange, clipped_policy_loss, estimate_advantages};
+use dabble::train::{AdvantageEstimator, ClipRange, clipped_policy_loss, estimate_advantages};
+use dabble_types::{LogProbability, Reward};
 
 use crate::{LabError, policy::categorical_gradient};
 

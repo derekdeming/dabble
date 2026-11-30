@@ -1,8 +1,8 @@
 use std::num::NonZeroUsize;
 
+use dabble::train::{AdvantageEstimator, ClipRange};
 use dabble_agent::{RolloutError, rollout};
 use dabble_gym::addition::{AdditionEnvironment, AdditionError, AdditionTask, TASKS};
-use dabble_train::{AdvantageEstimator, ClipRange};
 use thiserror::Error;
 
 use crate::{LabError, policy::TabularPolicy};

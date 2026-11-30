@@ -1,6 +1,6 @@
-use dabble_core::{EpisodeEnd, PolicyVersion, Reward, Trajectory};
+use dabble_types::{EpisodeEnd, PolicyVersion, Reward, Trajectory};
 
-use crate::TrainingError;
+use super::TrainingError;
 
 #[derive(Clone, Copy, Debug)]
 pub enum AdvantageEstimator {

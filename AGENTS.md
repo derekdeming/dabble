@@ -19,7 +19,7 @@
 - Make tensor ownership, allocation, transfers, batching, and synchronization explicit. Measure hot paths before adding dispatch, copies, per-token host work, or additional service boundaries.
 - Evaluate performance at matched model, hardware, precision, workload, sampling semantics, and quality budgets. Report framework overhead and time-to-quality separately from raw throughput.
 - Keep domain code independent of transport, persistence, and tensor-framework types.
-- Organize production training functionality in `dabble-train`, with compute-specific implementations under `src/backends/`. Keep backend dependencies opt-in through Cargo features.
+- Keep shared values and capability contracts in `dabble-types`. Organize the main framework in `dabble`, with `src/train/` and `src/backends/` as peer modules for learning rules and model execution. Keep backend dependencies opt-in through Cargo features.
 - Independent model verification belongs in `tests`, and runnable training recipes belong in `examples`. Do not confuse verification tooling with the production backend or duplicate package generations.
 - Prefer clean cutovers. Do not add fallback behavior, compatibility shims, duplicated old/new paths, or speculative abstractions.
 - Invalid data must produce an explicit typed error and leave state consistent. Do not silently substitute data or apply a partial optimizer update. Surface failures to callers and operators.

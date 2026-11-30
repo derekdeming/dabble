@@ -2,7 +2,7 @@
 
 Training changes a model's weights; inference must use the intended complete version when generating the next attempts. Weight synchronization is therefore both a data-transfer problem and a publication protocol. Fast transfer is useful only if a receiver cannot accidentally sample from a mixture of versions.
 
-This guide defines the distributed target. Dabble's finite policy and pretrained CPU example update locally and advance their [`PolicyVersion`](../../crates/dabble-core/src/values.rs) after a successful step. The finite update stages parameters before replacement; the native pretrained optimizer does not provide rollback on mutation failure. There is no tensor-transfer implementation, receiver fleet, training-checkpoint store, or publication manifest format. The published model checkpoint is read-only input, not resumable Dabble training state.
+This guide defines the distributed target. Dabble's finite policy and pretrained CPU example update locally and advance their [`PolicyVersion`](../../crates/dabble-types/src/values.rs) after a successful step. The finite update stages parameters before replacement; the native pretrained optimizer does not provide rollback on mutation failure. There is no tensor-transfer implementation, receiver fleet, training-checkpoint store, or publication manifest format. The published model checkpoint is read-only input, not resumable Dabble training state.
 
 ## Ownership and the smallest complete protocol
 
