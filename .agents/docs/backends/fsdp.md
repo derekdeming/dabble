@@ -1,14 +1,14 @@
 # FSDP: distribute training state
 
-Fully Sharded Data Parallel (FSDP) training is a future Dabble backend target for distributed NVIDIA GPUs. It addresses a basic limit: training stores more than the model's weights, and the complete training state may not fit on one GPU. No FSDP adapter is implemented in this repository yet.
+Fully Sharded Data Parallel (FSDP) training is implemented as an explicit Python adapter around the public PyTorch FSDP2 API. It addresses a basic limit: training stores more than the model's weights, and the complete training state may not fit on one GPU. The [adapter](../../../src/dabble/distributed/fsdp.py) accepts explicit block ownership, a one- or two-dimensional CUDA mesh, mixed-precision policy, resharding, and CPU offload. It requires live NVIDIA validation; CPU tests do not exercise its device operations.
 
 ## How it works
 
 Ordinary **data parallelism** gives workers different examples while each keeps a copy of the model. They combine gradients so their copies take the same update. FSDP additionally divides persistent parameters, gradients, and optimizer state across workers. Each worker owns a **shard**, meaning a portion of that state.
 
-For a layer to run, workers assemble its required weights using an **all-gather**: each participant contributes its shard and receives the combined data. During backward, a **reduce-scatter** combines gradient contributions and gives each participant its owned portion. Smaller persistent storage is exchanged for repeated communication. See [PyTorch's FSDP2 contract](https://docs.pytorch.org/docs/stable/distributed.fsdp.fully_shard.html).
+For a layer to run, workers assemble its required weights using an **all-gather**: each participant contributes its shard and receives the combined data. During backward, a **reduce-scatter** combines gradient contributions and gives each participant its owned portion. Smaller persistent storage is exchanged for repeated communication. See [PyTorch's FSDP2 contract](https://docs.pytorch.org/docs/2.10/distributed.fsdp.fully_shard.html).
 
-For Dabble's future PyTorch integration, target FSDP2's `fully_shard` and explicit device meshes. Keep its tensors and process groups inside the adapter. Do not describe FSDP1's `FULL_SHARD` or `NO_SHARD` enum values as FSDP2 configuration. A one-worker run is an explicit layout, not an automatic fallback when distributed setup fails.
+Dabble uses FSDP2's `fully_shard` and explicit device meshes, and creates the optimizer after sharding. Keep its tensors and process groups inside the adapter. Do not describe FSDP1's `FULL_SHARD` or `NO_SHARD` enum values as FSDP2 configuration. A one-worker run is an explicit layout, not an automatic fallback when distributed setup fails.
 
 ## Memory: storage is only part of the peak
 
@@ -32,7 +32,7 @@ FSDP itself is a data-parallel sharding technique. It can be composed with tenso
 
 ## Offload and precision
 
-**CPU offload** moves state into host memory to free GPU memory. FSDP2's `CPUOffloadPolicy` covers parameters, gradients, and optimizer state, with the optimizer step on CPU; it is not merely an optimizer-state toggle. Host transfers and CPU work may dominate the step. Offloading a whole trainer between training and inference phases is a separate scheduling decision. Verify the exact policy in the [FSDP2 API](https://docs.pytorch.org/docs/stable/distributed.fsdp.fully_shard.html#torch.distributed.fsdp.CPUOffloadPolicy).
+**CPU offload** moves state into host memory to free GPU memory. FSDP2's `CPUOffloadPolicy` covers parameters, gradients, and optimizer state, with the optimizer step on CPU; it is not merely an optimizer-state toggle. Host transfers and CPU work may dominate the step. Offloading a whole trainer between training and inference phases is a separate scheduling decision. Verify the exact policy in the [FSDP2 API](https://docs.pytorch.org/docs/2.10/distributed.fsdp.fully_shard.html#torch.distributed.fsdp.CPUOffloadPolicy).
 
 Record parameter storage, compute, gradient reduction, and optimizer dtypes separately. BF16 compute with FP32 accumulation can trade memory/bandwidth for numerical stability, but a BF16 flag alone does not specify all those choices. LoRA reduces trainable state while leaving the base model and many activations resident; measure its complete budget rather than counting adapter weights alone.
 

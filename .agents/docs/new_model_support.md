@@ -2,7 +2,7 @@
 
 Supporting a model means more than loading its weights or generating a plausible sentence. For post-training, Dabble must generate traceable samples, compute correct gradients, commit updates, publish the resulting policy, and recover according to a declared contract. A model can support inference before it supports training, and one training mode before another.
 
-The target includes distributed FSDP, Megatron, and JAX execution plus useful local smaller-model execution, with MLX under evaluation. The [existing Candle backend](../../docs/pretrained-backend.md) loads official SmolLM2 weights and has independent CPU forward, gradient, and one-update checks. The stages below guide additional models and capabilities; existing local evidence does not establish distributed or GPU support.
+The target includes distributed FSDP, Megatron, and JAX execution plus useful local smaller-model execution, with MLX under evaluation. The [Python/PyTorch backend](../../docs/pretrained-backend.md) loads official SmolLM2 weights and has independently calculated CPU forward, gradient, and update checks, plus actual CPU process-group comparisons. The stages below guide additional models and capabilities; CPU process-group evidence establishes only the tested layouts, not CUDA/NCCL or other model families.
 
 ## Define the supported capability
 
@@ -18,7 +18,7 @@ Start with exact input token IDs, attention masks, positions, special tokens, an
 
 Use published pretrained weights and the official model implementation as the independent reference. A smaller official model or a slice of its published weights can cover every relevant layer pattern for focused checks; do not substitute a custom random-weight transformer. A hybrid model might alternate attention and another sequence mechanism; testing only its attention layers misses half the architecture. Preserve meaningful head, expert, positional, and vocabulary settings. Document where a slice differs from the full model and verify the full target model before claiming support. The current CPU CI checks the complete SmolLM2-135M checkpoint; larger models may need separate hardware jobs.
 
-Compare fixed-token logits and selected-token log probabilities against a trusted independent implementation using matching inputs and precision. **Logits** are the scores from which token probabilities are computed. A plausible generated answer is weak evidence because many different logits can produce readable text. Establish numerical tolerances and report the observed errors, including worst cases.
+Compare fixed-token logits and selected-token log probabilities against an independently assembled reference using matching inputs and precision. Both current paths use the official Transformers model; the independent calculation verifies Dabble batching, loss, and partitioning rather than reimplementing the model. **Logits** are the scores from which token probabilities are computed. A plausible generated answer is weak evidence because many different logits can produce readable text. Establish numerical tolerances and report the observed errors, including worst cases.
 
 ## Prove an update, not just a forward pass
 
