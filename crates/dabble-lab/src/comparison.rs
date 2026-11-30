@@ -1,5 +1,5 @@
 use dabble_core::{LogProbability, Reward};
-use dabble_train::{AdvantageEstimator, clipped_policy_loss, estimate_advantages};
+use dabble_train::{AdvantageEstimator, ClipRange, clipped_policy_loss, estimate_advantages};
 
 use crate::{LabError, policy::categorical_gradient};
 
@@ -38,8 +38,12 @@ pub fn compare_estimator(estimator: AdvantageEstimator) -> Result<EstimatorCompa
                 let mut gradient = [0.0; 3];
                 for (action, advantage) in actions.into_iter().zip(advantages) {
                     let log_probability = LogProbability::new(probabilities[action].ln())?;
-                    let loss =
-                        clipped_policy_loss(log_probability, log_probability, advantage, 0.2)?;
+                    let loss = clipped_policy_loss(
+                        log_probability,
+                        log_probability,
+                        advantage,
+                        ClipRange::new(0.2)?,
+                    )?;
                     // Compare gradients of expected reward (ascent), not gradients of loss (descent).
                     let action_gradient = categorical_gradient(
                         &probabilities,

@@ -2,16 +2,25 @@
 
 ## Objective and scope
 
-- Build a Rust-first post-training system with explicit trainer, generator, inference, environment, and controller boundaries.
+- Aim to make Dabble the most minimal, performant, and customizable post-training framework, implemented in Rust wherever practical. Treat this as an engineering goal; comparative claims require reproducible evidence.
+- Build a library of composable training primitives with explicit trainer, generator, inference, environment, and controller boundaries.
 - Target distributed NVIDIA GPUs. Keep CPU correctness experiments runnable on a Mac.
 - Start with RLVR; extend to multi-turn agent/tool-use RL, SFT, and preference training.
-- Current implementation is a finite CPU reference, not an LLM or distributed backend. Preserve this distinction in documentation and claims.
+- The trainable backend loads the official SmolLM2 checkpoint and is verified on CPU. Finite estimator experiments remain separate mathematical references. GPU/distributed training and held-out quality improvements need their own evidence.
+- Model validation must use published pretrained weights and the official model implementation as the independent reference. Do not substitute a custom random-weight transformer for an official checkpoint.
 
 ## Engineering
 
 - Read the relevant implementation before editing. Fix root causes in existing owners; reuse shared logic.
 - Prefer clear crates, explicit structs/enums, ordinary readable names, and inward dependencies.
+- Keep the public API and mandatory dependencies small. Each abstraction must serve an implemented use case; do not add extension machinery solely for hypothetical future backends.
+- Keep training loops inspectable and customizable through ordinary functions and focused interfaces. A new user objective or environment should not require modifying central dispatch logic or forking the core.
+- Keep single-device execution in-process. Distributed services and their dependencies belong behind explicit boundaries and must not be required by local execution.
+- Make tensor ownership, allocation, transfers, batching, and synchronization explicit. Measure hot paths before adding dispatch, copies, per-token host work, or additional service boundaries.
+- Evaluate performance at matched model, hardware, precision, workload, sampling semantics, and quality budgets. Report framework overhead and time-to-quality separately from raw throughput.
 - Keep domain code independent of transport, persistence, and tensor-framework types.
+- Organize production training functionality in `dabble-train`, with compute-specific implementations under `src/backends/`. Keep backend dependencies opt-in through Cargo features.
+- Independent model verification belongs in `tests`, and runnable training recipes belong in `examples`. Do not confuse verification tooling with the production backend or duplicate package generations.
 - Prefer clean cutovers. Do not add fallback behavior, compatibility shims, duplicated old/new paths, or speculative abstractions.
 - Invalid data must produce an explicit typed error and leave state consistent. Do not silently substitute data or apply a partial optimizer update. Surface failures to callers and operators.
 - Do not add empty crates or claim planned components are implemented.

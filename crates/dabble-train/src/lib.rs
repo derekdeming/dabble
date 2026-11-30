@@ -1,10 +1,14 @@
-//! Backend-independent scalar reference calculations, not a tensor/autograd implementation.
+//! Training algorithms and explicitly selected model-execution backends.
+//!
+//! Core advantage and scalar-objective operations do not require a tensor engine.
+//! Enable `candle` for the trainable pretrained-model backend; the caller owns its training loop.
 
 mod advantages;
+pub mod backends;
 mod objective;
 
 pub use advantages::{AdvantageEstimator, advantages_for_group, estimate_advantages};
-pub use objective::{PolicyLoss, clipped_policy_loss};
+pub use objective::{ClipRange, PolicyLoss, clipped_policy_loss};
 
 use dabble_core::{ContractError, PolicyVersion};
 use thiserror::Error;

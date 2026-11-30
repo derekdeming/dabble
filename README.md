@@ -1,14 +1,33 @@
 # Dabble
 
-Rust-first post-training research and infrastructure.
+Minimal, performant, customizable post-training in Rust.
 
-Dabble is being built to study and improve reinforcement learning for language models, with distributed NVIDIA GPUs as the execution target and local Mac development. The first workflow is reinforcement learning with verifiable rewards (RLVR). Multi-turn agent learning, supervised fine-tuning, and preference optimization are planned on the same component boundaries.
+Dabble's goal is to make post-training easy to understand, efficient to execute, and straightforward to change. It is a library of composable training primitives, with distributed NVIDIA GPUs as the execution target and local Mac development. The first workflow is reinforcement learning with verifiable rewards (RLVR). Multi-turn agent learning, supervised fine-tuning, and preference optimization will build on the same core.
 
-**Current status:** a working Rust workspace with validated trajectory contracts, policy-gradient reference calculations, local environment/agent interfaces, and a runnable finite RLVR experiment. There is no language-model, CUDA, distributed-worker, checkpoint, or remote-tool backend yet. The CPU experiment checks learning semantics; it does not establish LLM capability or performance.
+**Current status:** a trainable Rust backend loads the official [HuggingFaceTB/SmolLM2-135M](https://huggingface.co/HuggingFaceTB/SmolLM2-135M) weights and tokenizer. CPU checks compare logits, every parameter gradient, and one update against the official Transformers implementation. A sampled RLVR example supports built-in and user-written objectives. Distributed execution, GPU training, checkpoint/resume, and held-out capability improvements remain unverified or unimplemented.
 
-## Run the experiments
+## Design goals
 
-Install Rust with rustup; the repository pins Rust 1.92.0. No model downloads, Python environment, containers, or GPU are needed for these experiments.
+- **Minimal:** a small public API, few mandatory dependencies, and explicit training loops. Add abstractions when an implemented workflow needs them. Single-device execution should run in-process without requiring distributed services.
+- **Performant:** measure framework overhead, device utilization, memory movement, and time to a fixed held-out quality target. Preserve training semantics and expose expensive operations. Rust is the implementation preference; performance claims require measurements.
+- **Customizable:** users should be able to compose their own objective, reward, environment, sampling strategy, and training schedule through public functions and focused interfaces. Configuration selects implementations; it must not define the limits of what users can change.
+
+These are design objectives. Dabble has not yet established comparative performance on real-model training. See [architecture](docs/architecture.md) for the criteria that guide implementation.
+
+## Train the official pretrained model
+
+Start with the [pretrained backend guide](docs/pretrained-backend.md) to download the pinned checkpoint, prepare an independent reference, and run one CPU RL update:
+
+```sh
+cargo run --locked --release -p dabble-train --features candle --example smollm2_rlvr -- \
+    --model-dir "$DABBLE_MODEL_DIR"
+```
+
+The model loads its published weights; the backend does not invent a model or initialize missing parameters. The training runtime is Rust. Python is used only to download and independently verify the model.
+
+## Inspect the estimator mathematics
+
+Install Rust with rustup; the repository pins Rust 1.98.1. No model downloads, Python environment, containers, or GPU are needed for these experiments.
 
 ```sh
 cargo run --locked -p dabble-lab -- compare
@@ -27,27 +46,31 @@ Dabble separates training, rollout generation, policy inference, environments, a
 | Crate | Implemented responsibility |
 | --- | --- |
 | `dabble-core` | Validated rewards/log probabilities, policy versions, samples, trajectories, and the local policy capability |
-| `dabble-train` | Advantage estimation, group validation, and a scalar clipped-objective reference with an analytic derivative |
+| `dabble-train` | Training algorithms, group validation, objectives, and opt-in model-execution backends |
 | `dabble-gym` | Environment transitions and an exact arithmetic verifier |
 | `dabble-agent` | Bounded local rollout loop, completion/truncation distinction, and error propagation |
 | `dabble-lab` | Experiment composition, a finite categorical backend, exact gradient comparisons, and CLI |
 
-The tensor backend and distributed runtime will be separate adapters. Their APIs will be driven by a working LLM training path rather than empty service scaffolding. See [architecture](docs/architecture.md) for ownership and distributed-system requirements.
+The production model backend lives in `dabble-train/src/backends/candle` and is enabled with the `candle` feature. Candle is the underlying tensor/autograd library; Dabble owns the model-loading, sampling/scoring, and training contracts around it. Validation tools live in `tests`, and runnable recipes live in `examples`. The caller owns the training loop and optimizer. See [architecture](docs/architecture.md) for ownership and distributed-system requirements.
 
 ## Learn and extend
 
 - [RL foundations](docs/rl-foundations.md): the objective, gradient estimators, credit assignment, and what the experiments prove.
 - [Research plan](docs/research-plan.md): progression from RLVR to multi-turn agents and the experiments needed to substantiate an improvement over existing systems.
 - [Architecture](docs/architecture.md): Rust ownership, compute backend choices, and distributed correctness requirements.
+- [Pretrained backend](docs/pretrained-backend.md): official weights, CPU training, independent verification, customization, and current limits.
 
 ## Validate the implemented components
 
 ```sh
 cargo fmt --all -- --check
-cargo clippy --locked -p dabble-core -p dabble-train -p dabble-gym -p dabble-agent -p dabble-lab --all-targets -- -D warnings
+cargo clippy --locked -p dabble-core -p dabble-train -p dabble-gym -p dabble-agent -p dabble-lab --features dabble-train/candle --all-targets -- -D warnings
 cargo test --locked -p dabble-train --test numerics --test groups
 cargo test --locked -p dabble-agent --test rollouts
 cargo test --locked -p dabble-lab --test experiments
+cargo test --locked -p dabble-train --features candle --test tensor_contracts
 ```
 
 These focused tests check finite-difference gradients, exact estimator expectations, invalid numerical inputs, group provenance, truncation, environment failures, atomic parameter updates, and an actual reward-driven learning loop.
+
+The official-model parity check is explicitly invoked with the downloaded checkpoint and generated reference artifacts. CI runs it on CPU; see the backend guide for the same local command.

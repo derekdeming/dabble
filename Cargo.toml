@@ -10,7 +10,7 @@ members = [
 
 [workspace.package]
 edition = "2024"
-rust-version = "1.92"
+rust-version = "1.98.1"
 version = "0.1.0"
 publish = false
 
@@ -22,6 +22,8 @@ dabble-agent = { path = "crates/dabble-agent" }
 thiserror = "2"
 rand = "0.9"
 clap = { version = "4", features = ["derive"] }
+candle-core = { version = "=0.11.1", default-features = false }
+candle-nn = { version = "=0.11.1", default-features = false }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

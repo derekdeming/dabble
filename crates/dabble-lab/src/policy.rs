@@ -1,6 +1,6 @@
 use dabble_core::{LogProbability, Policy, PolicyVersion, Sample, Trajectory};
 use dabble_gym::addition::{ACTIONS, AdditionTask, TASKS};
-use dabble_train::{AdvantageEstimator, advantages_for_group, clipped_policy_loss};
+use dabble_train::{AdvantageEstimator, ClipRange, advantages_for_group, clipped_policy_loss};
 use rand::{
     SeedableRng,
     distr::{Distribution, weighted::WeightedIndex},
@@ -56,7 +56,7 @@ impl TabularPolicy {
         groups: &[Vec<AdditionTrajectory>],
         estimator: AdvantageEstimator,
         learning_rate: f64,
-        clip_epsilon: f64,
+        clipping: ClipRange,
     ) -> Result<f64, LabError> {
         if groups.is_empty() || !learning_rate.is_finite() || learning_rate <= 0.0 {
             return Err(LabError::InvalidConfiguration(
@@ -83,7 +83,7 @@ impl TabularPolicy {
                         current,
                         decision.sample.behavior_log_probability,
                         advantage,
-                        clip_epsilon,
+                        clipping,
                     )?;
                     let action_gradient = categorical_gradient(
                         &probabilities,
