@@ -79,6 +79,8 @@ On macOS, `--features accelerate` explicitly enables Candle's Apple Accelerate s
 
 The caller owns the model, optimizer, reward function, sampling parameters, and policy version. `TokenBatch` preserves token IDs and right-pads sequences. Its response mask determines which next-token predictions contribute to training; prompt tokens and padding do not contribute loss.
 
+`TokenSampler::new(&logits, temperature, version)` prepares a distribution from one vocabulary row. Calling `sampler.sample(&mut rng)` repeatedly draws independent tokens without repeating normalization, host transfer, and distribution construction. This is useful when several attempts start from the same prompt. The sampler is an immutable snapshot: construct a new one after changing the context, temperature, or model weights. Otherwise it still draws from the previous distribution. This API replaces `sample_token` in `dabble-train` 0.2.0.
+
 The core of an update, once its tensors and optimizer are prepared, is:
 
 ```rust
@@ -97,6 +99,12 @@ A **logit** is a raw output score before conversion to probabilities. **Backward
 
 The scalar and tensor objectives share a validated `ClipRange`. The existing scalar reference remains independently useful for checking tensor loss values and derivatives.
 
+Three numerical details preserve this learning contract:
+
+- At an exact clipping boundary, the implementation retains the unclipped gradient, matching the scalar objective and [PyTorch's clamp convention](https://github.com/pytorch/pytorch/blob/v2.9.1/tools/autograd/derivatives.yaml#L398). A boundary has no unique mathematical slope. Choosing the same convention explicitly prevents switching tensor engines from quietly changing the update at that point.
+- Equal-reward groups produce exactly zero centered, leave-one-out, and GRPO advantages. For example, seven attempts that all score 1 supply no evidence that one attempt was better. Rounded arithmetic must not invent a preference. This also means an entirely correct or entirely incorrect group supplies no relative learning signal; raw-reward REINFORCE still uses its original rewards.
+- Finite-value checks inspect individual values rather than adding their magnitudes. Large valid values can overflow when added, even if their average is representable. The loss reduction divides each response's contributions by its response length and the batch size before summing, preserving equal total weight per response. It checks the final loss as well; NaN or infinite values remain errors.
+
 ## Verify the full pretrained model
 
 ```sh
@@ -105,7 +113,7 @@ cargo test --locked --release -p dabble-train --features candle --test pretraine
 
 The explicit test requires the two environment variables above. CI prepares the official checkpoint and independent reference, then runs this test; the test's `ignore` attribute prevents ordinary offline test commands from unexpectedly requiring a model download.
 
-Verification checks the pinned checkpoint/configuration hashes, token alignment, response masks, all logits, all 272 gradient tensors, every updated parameter, updated logits, and the post-update objective. Separate tensor tests check clipping signs, frozen behavior/advantage data, mask gradients, temperature, invalid input, and missing gradients.
+Verification checks the pinned checkpoint/configuration hashes, token alignment, response masks, all logits, all 272 gradient tensors, every updated parameter, updated logits, and the post-update objective. Scoring a prompt alone must also agree with the official full-batch reference, demonstrating that future response tokens and right padding do not change its predictions. Separate tensor tests check clipping signs and exact boundaries in F32/F64, frozen behavior/advantage data, mask gradients, temperature, large finite values, invalid input, and missing or nonfinite gradients.
 
 Observed with the default CPU backend on the local Apple Silicon Mac:
 
@@ -127,7 +135,7 @@ Logits and token log probabilities use a per-value absolute bound of 0.0005 plus
 
 - The example runs one synchronous, single-token-action RLVR update. Sustained training, EOS-based generation, tool-use episodes, and held-out evaluation are subsequent work.
 - The model uses differentiable dense attention and has no persistent KV cache. This avoids stale-cache state across updates but is not an optimized generation engine. The example reuses a prompt's distribution across its sampled group.
-- CPU sampling transfers one vocabulary row to the host. GPU sampling, mixed-precision training, fused backward kernels, and distributed execution require separate implementation and measurement.
+- CPU sampling transfers one vocabulary row to the host per `TokenSampler` construction, then reuses it for draws from the same context and policy version. GPU sampling, mixed-precision training, fused backward kernels, and distributed execution require separate implementation and measurement.
 - Tensor validation reduces values on the compute device and reads scalars. These checks and synchronization costs are explicit; they have not been profiled on a GPU.
 - The caller must not mutate weights during a rollout or publish a new policy version before an optimizer step succeeds. All intended gradients are checked before an update. If the optimizer/backend fails during mutation, stop the run and discard or recover the model; the native optimizer does not provide a transactional rollback.
 - Training checkpoint/resume is not implemented. The original downloaded checkpoint is read-only input; generated reference tensors are verification artifacts, not resumable training state.

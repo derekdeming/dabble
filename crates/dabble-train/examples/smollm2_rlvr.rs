@@ -6,7 +6,7 @@ use candle_nn::{Optimizer, SGD};
 use clap::{Parser, ValueEnum};
 use dabble_core::{Decision, EpisodeEnd, PolicyVersion, Reward, Trajectory};
 use dabble_train::backends::candle::{
-    LlamaModel, TokenBatch, clipped_surrogate, sample_token, validate_gradients,
+    LlamaModel, TokenBatch, TokenSampler, clipped_surrogate, validate_gradients,
 };
 use dabble_train::{AdvantageEstimator, ClipRange, advantages_for_group};
 use rand::{SeedableRng, rngs::StdRng};
@@ -82,10 +82,11 @@ fn train_step(
             .forward(&input)?
             .i((0, prompt_ids.len() - 1))?
             .detach();
+        let sampler = TokenSampler::new(&logits, arguments.temperature, version)?;
         let mut group = Vec::new();
         let mut correct = 0usize;
         for _ in 0..arguments.samples_per_prompt {
-            let sample = sample_token(&logits, arguments.temperature, version, &mut rng)?;
+            let sample = sampler.sample(&mut rng)?;
             let text = tokenizer
                 .decode(&[sample.action], false)
                 .map_err(|error| io::Error::other(error.to_string()))?;

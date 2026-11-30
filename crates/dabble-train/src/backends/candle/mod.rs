@@ -11,7 +11,7 @@ mod sampling;
 pub use batch::TokenBatch;
 pub use loss::{clipped_surrogate, validate_gradients};
 pub use models::llama::{LlamaConfig, LlamaModel};
-pub use sampling::{sample_token, token_log_probabilities};
+pub use sampling::{TokenSampler, token_log_probabilities};
 
 use candle_core::{DType, Tensor};
 use thiserror::Error;
@@ -20,7 +20,7 @@ use thiserror::Error;
 pub enum BackendError {
     #[error("{0}")]
     InvalidInput(&'static str),
-    #[error("{name} contains nonfinite values or its validation sum overflowed")]
+    #[error("{name} contains nonfinite values")]
     NonFinite { name: &'static str },
     #[error("no gradient for trainable variable {0:?}")]
     MissingGradient(candle_core::TensorId),
@@ -50,13 +50,9 @@ fn validate_float(tensor: &Tensor) -> Result<()> {
 /// Reduces on the tensor's device and transfers one scalar, not the complete payload.
 fn validate_finite(tensor: &Tensor, name: &'static str) -> Result<()> {
     validate_float(tensor)?;
-    let sum = tensor.detach().abs()?.sum_all()?;
-    let finite = match sum.dtype() {
-        DType::F32 => sum.to_scalar::<f32>()?.is_finite(),
-        DType::F64 => sum.to_scalar::<f64>()?.is_finite(),
-        _ => return Err(BackendError::InvalidInput("expected F32 or F64 tensor")),
-    };
-    if !finite {
+    // Comparing elements rejects NaN and both infinities without overflowing a sum.
+    let finite = tensor.detach().abs()?.lt(f64::INFINITY)?;
+    if finite.min_all()?.to_scalar::<u8>()? == 0 {
         return Err(BackendError::NonFinite { name });
     }
     Ok(())

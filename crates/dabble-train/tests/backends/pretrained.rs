@@ -176,6 +176,20 @@ fn official_smollm2_logits_gradients_and_rl_update_match_transformers() -> TestR
         logits_relative_error <= 3e-5,
         "logits relative L2 error {logits_relative_error}"
     );
+    // Scoring the prompt alone must agree with the official full, right-padded batch.
+    // Future response tokens and padding cannot affect predictions at earlier positions.
+    let prompt_length = reference.response_starts[0];
+    let prompt =
+        Tensor::new(&reference.sequences[0][..prompt_length], &Device::Cpu)?.unsqueeze(0)?;
+    compare(
+        "prompt without future tokens or padding",
+        &model.forward(&prompt)?,
+        &tensor(&outputs, "logits")?
+            .narrow(0, 0, 1)?
+            .narrow(1, 0, prompt_length)?,
+        5e-4,
+        1e-4,
+    )?;
     let current = batch.log_probabilities(&logits, reference.temperature)?;
     let behavior = tensor(&outputs, "behavior")?;
     let maximum_scores = compare("token log probabilities", &current, behavior, 5e-4, 1e-4)?;
